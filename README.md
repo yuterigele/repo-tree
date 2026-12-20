@@ -24,15 +24,29 @@ Live interactive simulator (GitHub Pages): **https://yuterigele.github.io/repo-t
 | `FIXME` / `HACK` / `XXX` | Blinking red beacons + coal chunks on the snow mound |
 | File modification age | Branch snow coverage (`-branch-snow` to override) |
 
-## Install & Build
+## Add to Your README
+
+### Option 1: Web Simulator (Zero Setup)
+
+1. Open **https://yuterigele.github.io/repo-tree/**
+2. Pick a local folder to scan offline in your browser (nothing is uploaded), or adjust the sliders.
+3. Click **下载 SVG**, save it as `repo-tree.svg` in your repository, and embed it:
+
+```markdown
+![repo-tree](./repo-tree.svg)
+```
+
+### Option 2: Install & Run Locally
+
+```bash
+go install github.com/yuterigele/repo-tree@latest
+repo-tree -out repo-tree.svg -stars 128 -theme auto .
+```
+
+Or build from source / cross-compile release binaries to `dist/`:
 
 ```bash
 go build -o repo-tree .
-```
-
-Cross-compile release binaries to `dist/`:
-
-```bash
 make dist
 ```
 
@@ -75,15 +89,65 @@ make dist
 | `-no-footer` | `false` | Hide the 4-zone frosted footer pill |
 | `-no-anim` | `false` | Disable all CSS animations (static SVG) |
 
-## GitHub Actions
+## GitHub Actions (Auto-Update)
 
 > **Important:** Set `fetch-depth: 0` on `actions/checkout` so `git rev-list --count HEAD` reports the real total commit count instead of `1`.
 
+Create `.github/workflows/repo-tree.yml` in your repository:
+
 ```yaml
-- uses: actions/checkout@v4
-  with:
-    fetch-depth: 0
-- run: ./repo-tree -out repo-tree.svg -stars "${{ github.event.repository.stargazers_count }}" .
+name: Update repo-tree
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-tree:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: Install repo-tree
+        run: go install github.com/yuterigele/repo-tree@latest
+
+      - name: Get GitHub stars
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          stars=$(gh api "repos/${{ github.repository }}" --jq '.stargazers_count // 0')
+          echo "stars=$stars" >> "$GITHUB_OUTPUT"
+
+      - name: Generate SVG
+        run: |
+          repo-tree -out repo-tree.svg -theme auto -stars "${{ steps.meta.outputs.stars }}" .
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add repo-tree.svg
+          git diff --cached --quiet || git commit -m "chore: update repo-tree.svg"
+          git push
+```
+
+Then embed it in your `README.md`:
+
+```markdown
+![repo-tree](./repo-tree.svg)
 ```
 
 <details>
