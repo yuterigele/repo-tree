@@ -1,0 +1,5 @@
+repo-tree
+repo-tree.exe
+dist/
+*.tmp
+.DS_Store

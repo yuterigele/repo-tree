@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>repo-tree — 代码仓库动态圣诞树模拟器</title>
+<style>
+  :root {
+    --bg: #060b14;
+    --panel: #0c1424;
+    --card: #111c32;
+    --border: rgba(148, 163, 184, 0.16);
+    --border-strong: rgba(148, 163, 184, 0.30);
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --gold: #f5c142;
+    --red: #f87171;
+    --green: #34d399;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    background: rgba(9, 15, 28, 0.94);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(10px);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .brand-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1b3a5c, #0f172a);
+    border: 1px solid rgba(56, 189, 248, 0.32);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .brand p {
+    margin: 1px 0 0;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .pill {
+    font-size: 10px;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: rgba(56, 189, 248, 0.12);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    font-weight: 600;
+  }
+  .pill.gold {
+    background: rgba(245, 193, 66, 0.13);
+    color: #fde68a;
+    border-color: rgba(245, 193, 66, 0.34);
+  }
+  .top-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  button {
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text);
+    background: #16233b;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 6px 10px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.08s;
+  }
+  button:hover { background: #1e3152; border-color: rgba(125, 211, 252, 0.55); }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: linear-gradient(135deg, #0284c7, #2563eb);
+    border-color: rgba(125, 211, 252, 0.55);
+    font-weight: 600;
+  }
+  button.primary:hover { background: linear-gradient(135deg, #0ea5e9, #3b82f6); }
+  button.active {
+    background: rgba(56, 189, 248, 0.2);
+    border-color: var(--accent);
+    color: #e0f2fe;
+    font-weight: 600;
+  }
+  .workspace {
+    display: grid;
+    grid-template-columns: 344px minmax(0, 1fr);
+    min-height: calc(100vh - 58px);
+  }
+  @media (max-width: 960px) {
+    .workspace { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid var(--border); max-height: none; }
+  }
+  .sidebar {
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    padding: 12px;
+    overflow-y: auto;
+    max-height: calc(100vh - 58px);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 11px 12px;
+  }
+  .card.star-card {
+    background: linear-gradient(180deg, rgba(245, 193, 66, 0.08), rgba(17, 28, 50, 0.94));
+    border-color: rgba(245, 193, 66, 0.28);
+  }
+  .card.snow-card {
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.08), rgba(17, 28, 50, 0.94));
+    border-color: rgba(125, 211, 252, 0.26);
+  }
+  .card.sleigh-card {
+    background: linear-gradient(180deg, rgba(248, 113, 113, 0.07), rgba(17, 28, 50, 0.94));
+    border-color: rgba(248, 113, 113, 0.26);
+  }
+  .card-title {
+    font-size: 12px;
+    font-weight: 700;
+    margin: 0 0 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    color: #f1f5f9;
+  }
+  .card-title span.sub {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+  .note {
+    font-size: 10.5px;
+    line-height: 1.45;
+    color: var(--muted);
+    background: rgba(9, 15, 28, 0.55);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+  }
+  .readout {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: #bae6fd;
+    background: rgba(56, 189, 248, 0.09);
+    border: 1px solid rgba(56, 189, 248, 0.22);
+    border-radius: 7px;
+    padding: 5px 8px;
+    margin-bottom: 8px;
+  }
+  .readout.gold {
+    color: #fef08a;
+    background: rgba(245, 193, 66, 0.09);
+    border-color: rgba(245, 193, 66, 0.24);
+  }
+  .field { margin-bottom: 8px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    color: #cbd5e1;
+    margin-bottom: 3px;
+  }
+  .field-head .val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: #7dd3fc;
+    font-weight: 600;
+  }
+  input[type="text"], input[type="number"], select {
+    width: 100%;
+    background: #080f1c;
+    border: 1px solid var(--border-strong);
+    border-radius: 7px;
+    padding: 5px 8px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    outline: none;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+    cursor: pointer;
+    height: 5px;
+  }
+  .row2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .seg {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+  }
+  .seg4 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+  }
+  .seg5 {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 8px;
+  }
+  .seg button, .seg4 button, .seg5 button, .chip-btn {
+    padding: 5px 4px;
+    font-size: 11px;
+    border-radius: 7px;
+  }
+  .chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 4px;
+  }
+  .chip-btn {
+    padding: 3px 7px;
+    font-size: 10.5px;
+  }
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: #cbd5e1;
+    padding: 3px 0;
+  }
+  .toggle {
+    position: relative;
+    display: inline-block;
+    width: 34px;
+    height: 19px;
+    flex-shrink: 0;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle .slider {
+    position: absolute;
+    inset: 0;
+    cursor: pointer;
+    background: #27364f;
+    border-radius: 999px;
+    transition: background 0.16s;
+  }
+  .toggle .slider::before {
+    content: "";
+    position: absolute;
+    width: 13px;
+    height: 13px;
+    left: 3px;
+    top: 3px;
+    background: #f8fafc;
+    border-radius: 50%;
+    transition: transform 0.16s;
+  }
+  .toggle input:checked + .slider { background: #0ea5e9; }
+  .toggle input:checked + .slider::before { transform: translateX(15px); }
+  .td-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .td-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) 52px 84px 24px;
+    gap: 4px;
+    align-items: center;
+  }
+  .td-del {
+    padding: 4px 0;
+    font-size: 12px;
+    color: #fca5a5;
+    border-color: rgba(248, 113, 113, 0.32);
+    background: rgba(127, 29, 29, 0.22);
+  }
+  .scan-box {
+    border: 1px dashed rgba(56, 189, 248, 0.36);
+    border-radius: 9px;
+    padding: 8px;
+    background: rgba(8, 15, 28, 0.65);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .scan-box input[type="file"] {
+    width: 100%;
+    font-size: 11px;
+    color: var(--text);
+    margin-top: 5px;
+  }
+  .stage-area {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 16px 20px;
+    gap: 10px;
+    min-width: 0;
+  }
+  .preset-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+  .stage-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .tabs {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 8px;
+  }
+  .m-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 11px;
+  }
+  .m-label { font-size: 10.5px; color: var(--muted); }
+  .m-val { font-family: var(--mono); font-size: 15px; font-weight: 700; margin-top: 2px; }
+  .m-sub { font-size: 10px; color: var(--muted); margin-top: 1px; }
+  .canvas-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    padding: 18px;
+    background: #050a12;
+    min-height: 460px;
+    overflow: auto;
+  }
+  .canvas-wrap.light-stage {
+    background: #dde7f3;
+    border-color: rgba(100, 116, 139, 0.35);
+  }
+  .canvas-wrap.checker-stage {
+    background-image:
+      linear-gradient(45deg, #1b2434 25%, transparent 25%),
+      linear-gradient(-45deg, #1b2434 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1b2434 75%),
+      linear-gradient(-45deg, transparent 75%, #1b2434 75%);
+    background-size: 24px 24px;
+    background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+    background-color: #0f1726;
+  }
+  #svgMount {
+    width: 100%;
+    max-width: 820px;
+    display: flex;
+    justify-content: center;
+  }
+  #svgMount svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    border-radius: 20px;
+    box-shadow: 0 24px 58px rgba(0, 0, 0, 0.52);
+  }
+  .canvas-wrap.light-stage #svgMount svg {
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.18);
+  }
+  .ascii-box, .source-box {
+    width: 100%;
+    max-width: 820px;
+    margin: 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: #09101d;
+    border: 1px solid var(--border-strong);
+    color: #e2e8f0;
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.45;
+    overflow: auto;
+    max-height: 640px;
+    white-space: pre;
+  }
+  .hidden { display: none !important; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(16px);
+    background: #0f172a;
+    color: #f8fafc;
+    border: 1px solid rgba(56, 189, 248, 0.5);
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+    z-index: 60;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-logo" aria-hidden="true">🎄</div>
+    <div>
+      <h1>repo-tree <span class="pill gold">Star → 星空</span> <span class="pill">Commit → 飘雪</span> <span class="pill">极简底栏</span></h1>
+      <p>代码仓库动态圣诞树模拟器 · 纯本地零上传 · 纯 CSS 动画 SVG</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <button type="button" id="btnCopySvg">复制 SVG</button>
+    <button type="button" id="btnExportSvg" class="primary">下载 SVG</button>
+    <button type="button" id="btnExportPng">导出 2× PNG</button>
+  </div>
+</header>
+
+<div class="workspace">
+  <aside class="sidebar">
+    <!-- 1. 仓库核心数据 -->
+    <div class="card">
+      <div class="card-title">1. 仓库与树木数据 <span class="sub">FNV-1a Seed</span></div>
+      <div class="field">
+        <div class="field-head"><span>仓库名称</span></div>
+        <input id="inpTitle" type="text" maxlength="40" value="gin-api" />
+      </div>
+      <div class="row2">
+        <div class="field">
+          <div class="field-head"><span>文件数 N</span><span class="val" id="valFiles">184</span></div>
+          <input id="rngFiles" type="range" min="4" max="4500" step="1" value="184" />
+        </div>
+        <div class="field">
+          <div class="field-head"><span>Stars</span><span class="val" id="valStars" style="color:#fde68a;">280</span></div>
+          <input id="rngStars" type="range" min="0" max="20000" step="1" value="280" />
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-head"><span>Commits（驱动下雪强度）</span><span class="val" id="valCommits">420</span></div>
+        <input id="rngCommits" type="range" min="0" max="100" step="1" value="24" />
+      </div>
+      <div class="row2">
+        <div class="field">
+          <div class="field-head"><span>TODO 数</span><span class="val" id="valTodo" style="color:#fde047;">4</span></div>
+          <input id="rngTodo" type="range" min="0" max="60" step="1" value="4" />
+        </div>
+        <div class="field">
+          <div class="field-head"><span>FIXME / HACK</span><span class="val" id="valFixme" style="color:#fca5a5;">1</span></div>
+          <input id="rngFixme" type="range" min="0" max="40" step="1" value="1" />
+        </div>
+      </div>
+      <div class="toggle-row"><span>显示底栏信息胶囊</span><label class="toggle"><input type="checkbox" id="chkFooter" checked /><span class="slider"></span></label></div>
+    </div>
+
+    <!-- 2. 树顶求 Star 与星空 -->
+    <div class="card star-card">
+      <div class="card-title">2. 星空与“求 Star”小星 <span class="sub">Stars</span></div>
+      <div class="readout gold" id="skyReadout">当前星空：73 颗（范围 20–120，按 Star 数映射）</div>
+      <div class="row2">
+        <div class="field">
+          <div class="field-head"><span>星空最少星数</span><span class="val" id="valMinSky">20</span></div>
+          <input id="rngMinSky" type="range" min="5" max="60" step="1" value="20" />
+        </div>
+        <div class="field">
+          <div class="field-head"><span>星空最多星数</span><span class="val" id="valMaxSky">120</span></div>
+          <input id="rngMaxSky" type="range" min="40" max="240" step="1" value="120" />
+        </div>
+      </div>
+      <div class="toggle-row"><span>显示「求 Star」漂浮气泡</span><label class="toggle"><input type="checkbox" id="chkStarCallout" checked /><span class="slider"></span></label></div>
+      <div class="field" style="margin-top:4px;">
+        <div class="field-head"><span>气泡短文案</span></div>
+        <input id="inpStarText" type="text" maxlength="16" value="★ Star me?" />
+        <div class="chip-row" id="starChips">
+          <button type="button" class="chip-btn active" data-text="★ Star me?">★ Star me?</button>
+          <button type="button" class="chip-btn" data-text="求 Star">求 Star</button>
+          <button type="button" class="chip-btn" data-text="★ +1">★ +1</button>
+          <button type="button" class="chip-btn" data-text="Give a ★">Give a ★</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. 飘雪与树梢积雪 -->
+    <div class="card snow-card">
+      <div class="card-title">3. 飘雪与树梢积雪 <span class="sub">Commits</span></div>
+      <div class="readout" id="snowReadout">当前飘雪：30 片（由 Commits 驱动）</div>
+      <div class="seg5" id="snowModeGrid">
+        <button type="button" data-snow="auto" class="active">跟随 Commits</button>
+        <button type="button" data-snow="clear">晴朗无雪</button>
+        <button type="button" data-snow="light">轻飘雪</button>
+        <button type="button" data-snow="heavy">大雪</button>
+        <button type="button" data-snow="blizzard">暴雪</button>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <div class="field-head"><span>树梢积雪覆盖</span><span class="val" id="valBranchSnow">36%</span></div>
+          <input id="rngBranchSnow" type="range" min="0" max="100" step="1" value="36" />
+        </div>
+        <div class="field">
+          <div class="field-head"><span>风偏角度</span><span class="val" id="valWind">0.30</span></div>
+          <input id="rngWind" type="range" min="-1" max="1" step="0.05" value="0.30" />
+        </div>
+      </div>
+    </div>
+    <!-- 3.5 雪地滑行企鹅与全宽冰面 -->
+    <div class="card" style="background:linear-gradient(180deg, rgba(56,189,248,0.09), rgba(17,28,50,0.94));border-color:rgba(125,211,252,0.28);">
+      <div class="card-title">冰面滑行企鹅 <span class="sub">2 Sliding</span></div>
+      <div class="note">固定 2 只写实帝企鹅，在铺满全宽的极地冰面上依次肚皮滑行破冰。</div>
+      <div class="toggle-row"><span>显示滑行企鹅</span><label class="toggle"><input type="checkbox" id="chkPenguins" checked /><span class="slider"></span></label></div>
+      <div class="toggle-row"><span>保留冰面滑痕与雪沫</span><label class="toggle"><input type="checkbox" id="chkFootprints" checked /><span class="slider"></span></label></div>
+      <div class="row2" style="margin-top:6px;">
+        <div class="field">
+          <div class="field-head"><span>冰痕清晰度</span></div>
+          <select id="selPrintLife">
+            <option value="fast">快速消散</option>
+            <option value="normal" selected>标准清晰</option>
+            <option value="long">持久留痕</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="field-head"><span>滑行速度</span><span class="val" id="valAnimalSpd">1.0x</span></div>
+          <input id="rngAnimalSpd" type="range" min="0.5" max="2.0" step="0.1" value="1.0" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 装饰性彩灯带（独立于 Commit） -->
+    <div class="card">
+      <div class="card-title">4. 装饰彩灯带 <span class="sub">Pure Decor</span></div>
+      <div class="note">灯带仅作圣诞装饰，不再关联 Commit；Commit 现已改为驱动下雪强度。</div>
+      <div class="field">
+        <div class="field-head"><span>灯带风格</span></div>
+        <div class="seg4" id="garlandStyle">
+          <button type="button" data-val="warm" class="active">暖金流光</button>
+          <button type="button" data-val="vintage">复古彩灯</button>
+          <button type="button" data-val="champagne">香槟冰白</button>
+          <button type="button" data-val="off">关闭灯带</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="field-head"><span>微光闪烁速度</span><span class="val" id="valWaveSpd">1.0x</span></div>
+        <input id="rngWaveSpd" type="range" min="0.4" max="2.5" step="0.1" value="1.0" />
+      </div>
+    </div>
+
+    <!-- 5. 空中圣诞老人鹿车 -->
+    <div class="card sleigh-card">
+      <div class="card-title">5. 空中圣诞老人鹿车 <span class="sub">TopDirs</span></div>
+      <div class="field">
+        <div class="field-head"><span>鹿车模式</span></div>
+        <div class="seg4" id="segFlight">
+          <button type="button" data-val="cruise" class="active">巡航飞越</button>
+          <button type="button" data-val="hover">悬停月球</button>
+          <button type="button" data-val="static">静止定格</button>
+          <button type="button" data-val="hidden">隐藏鹿车（树下礼盒）</button>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field">
+          <div class="field-head"><span>驯鹿数量</span><span class="val" id="valDeer">3 只</span></div>
+          <input id="rngDeer" type="range" min="1" max="3" step="1" value="3" />
+        </div>
+        <div class="field">
+          <div class="field-head"><span>飞行速度</span><span class="val" id="valFlightSpd">1.0x</span></div>
+          <input id="rngFlightSpd" type="range" min="0.5" max="2.5" step="0.1" value="1.0" />
+        </div>
+      </div>
+      <div class="field" style="margin-top:6px;">
+        <div class="field-head">
+          <span>TopDirs 目录货箱（最多 5 个）</span>
+          <button type="button" id="btnAddDir" style="padding:3px 7px;font-size:10.5px;">+ 添加</button>
+        </div>
+        <div class="td-list" id="topDirsList"></div>
+      </div>
+    </div>
+
+    <!-- 6. 主题与导出设置 -->
+    <div class="card">
+      <div class="card-title">6. 主题与本地扫描 <span class="sub">Offline</span></div>
+      <div class="field">
+        <div class="field-head"><span>SVG 主题</span></div>
+        <div class="seg" id="segTheme">
+          <button type="button" data-val="auto">auto</button>
+          <button type="button" data-val="dark" class="active">dark</button>
+          <button type="button" data-val="light">light</button>
+        </div>
+      </div>
+      <div class="toggle-row"><span>关闭动画 (-no-anim 静态导出)</span><label class="toggle"><input type="checkbox" id="chkNoAnim" /><span class="slider"></span></label></div>
+      <div class="scan-box" style="margin-top:8px;">
+        <div>选择本地文件夹离线扫描（零上传，跳过 <code>.git</code>、<code>node_modules</code>、二进制）：</div>
+        <input type="file" id="dirInput" webkitdirectory multiple />
+        <div id="scanStatus" style="margin-top:5px;color:#7dd3fc;">当前使用预设数据</div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="stage-area">
+    <div class="stage-toolbar">
+      <div class="preset-bar" id="presetBar"></div>
+      <div class="tabs" id="viewTabs">
+        <button type="button" data-tab="svg" class="active">图形预览</button>
+        <button type="button" data-tab="source">SVG 源码</button>
+        <button type="button" data-tab="ascii">ASCII 终端</button>
+      </div>
+      <div class="tabs" id="stageBgBar">
+        <button type="button" data-bg="dark" class="active">深色舞台</button>
+        <button type="button" data-bg="light">浅色舞台</button>
+        <button type="button" data-bg="checker">棋盘底色</button>
+      </div>
+    </div>
+
+    <div class="metrics">
+      <div class="m-card">
+        <div class="m-label">星空星数</div>
+        <div class="m-val" id="mSky" style="color:#fde68a;">73 颗</div>
+        <div class="m-sub" id="mSkySub">夹逼 20–120</div>
+      </div>
+      <div class="m-card">
+        <div class="m-label">飘雪片数</div>
+        <div class="m-val" id="mSnow" style="color:#bae6fd;">30 片</div>
+        <div class="m-sub" id="mSnowSub">由 420 commits 驱动</div>
+      </div>
+      <div class="m-card">
+        <div class="m-label">树层数</div>
+        <div class="m-val" id="mTiers" style="color:#6ee7b7;">6 层</div>
+        <div class="m-sub" id="mTiersSub">184 个源码文件</div>
+      </div>
+      <div class="m-card">
+        <div class="m-label">彩球数量</div>
+        <div class="m-val" id="mOrns">26 颗</div>
+        <div class="m-sub" id="mOrnsSub">按语言占比分布</div>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <div id="svgMount"></div>
+      <pre class="source-box hidden" id="sourceMount"></pre>
+      <pre class="ascii-box hidden" id="asciiMount"></pre>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast">已复制到剪贴板</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const LANG_DEFS = [
+    { key: 'Go', short: 'Go', color: '#00ADD8', exts: ['go', 'mod', 'sum'] },
+    { key: 'TypeScript', short: 'TS', color: '#3178C6', exts: ['ts', 'tsx', 'mts', 'cts'] },
+    { key: 'JavaScript', short: 'JS', color: '#F7DF1E', exts: ['js', 'jsx', 'mjs', 'cjs'] },
+    { key: 'Python', short: 'Py', color: '#3776AB', exts: ['py', 'pyi'] },
+    { key: 'Rust', short: 'Rust', color: '#DEA584', exts: ['rs'] },
+    { key: 'C/C++', short: 'C++', color: '#659AD2', exts: ['c', 'h', 'cc', 'cpp', 'hpp'] },
+    { key: 'HTML/CSS', short: 'Web', color: '#E34F26', exts: ['html', 'htm', 'css', 'scss', 'less'] },
+    { key: 'SQL', short: 'SQL', color: '#38BDF8', exts: ['sql'] },
+    { key: 'Shell', short: 'Sh', color: '#22C55E', exts: ['sh', 'bash', 'zsh', 'ps1'] },
+    { key: 'Markdown', short: 'MD', color: '#E2E8F0', exts: ['md', 'mdx'] },
+    { key: 'YAML', short: 'YAML', color: '#A78BFA', exts: ['yaml', 'yml', 'json', 'toml', 'ini'] }
+  ];
+
+  const PRESETS = [
+    {
+      id: 'gin-api', label: 'gin-api', title: 'gin-api',
+      files: 184, commits: 420, stars: 280, todo: 4, fixme: 1, branchSnow: 36,
+      topDirs: [
+        { name: 'cmd', files: 28, lang: 'Go' },
+        { name: 'internal', files: 84, lang: 'Go' },
+        { name: 'deploy', files: 40, lang: 'YAML' },
+        { name: 'docs', files: 32, lang: 'Markdown' }
+      ],
+      langs: { Go: 52, YAML: 26, Markdown: 22 }
+    },
+    {
+      id: 'hello-starter', label: 'hello-starter', title: 'hello-starter',
+      files: 10, commits: 6, stars: 18, todo: 0, fixme: 0, branchSnow: 26,
+      topDirs: [
+        { name: 'src', files: 6, lang: 'TypeScript' },
+        { name: 'public', files: 4, lang: 'HTML/CSS' }
+      ],
+      langs: { TypeScript: 60, 'HTML/CSS': 40 }
+    },
+    {
+      id: 'legacy-monolith', label: 'legacy-monolith', title: 'legacy-monolith',
+      files: 1420, commits: 4850, stars: 1250, todo: 28, fixme: 9, branchSnow: 42,
+      topDirs: [
+        { name: 'billing', files: 380, lang: 'Python' },
+        { name: 'web', files: 340, lang: 'JavaScript' },
+        { name: 'sql', files: 260, lang: 'SQL' },
+        { name: 'core', files: 440, lang: 'C/C++' }
+      ],
+      langs: { Python: 32, JavaScript: 26, 'C/C++': 24, SQL: 18 }
+    },
+    {
+      id: 'hibernating-lib', label: 'hibernating-lib', title: 'hibernating-lib',
+      files: 42, commits: 95, stars: 640, todo: 3, fixme: 1, branchSnow: 72,
+      topDirs: [
+        { name: 'src', files: 26, lang: 'Rust' },
+        { name: 'docs', files: 16, lang: 'Markdown' }
+      ],
+      langs: { Rust: 72, Markdown: 28 }
+    },
+    {
+      id: 'mega-oss', label: 'mega-oss', title: 'mega-oss',
+      files: 4500, commits: 9800, stars: 18500, todo: 12, fixme: 2, branchSnow: 48,
+      topDirs: [
+        { name: 'runtime', files: 1400, lang: 'Go' },
+        { name: 'studio', files: 1100, lang: 'TypeScript' },
+        { name: 'engine', files: 1200, lang: 'Rust' },
+        { name: 'docs', files: 800, lang: 'Markdown' }
+      ],
+      langs: { Go: 36, TypeScript: 28, Rust: 22, Markdown: 14 }
+    }
+  ];
+
+  const SNOW_OVERRIDES = {
+    clear: 0,
+    light: 12,
+    heavy: 40,
+    blizzard: 60
+  };
+
+  const state = {
+    presetId: 'gin-api',
+    title: 'gin-api',
+    files: 184,
+    commits: 420,
+    stars: 280,
+    todo: 4,
+    fixme: 1,
+    langs: { Go: 52, YAML: 26, Markdown: 22 },
+    topDirs: [
+      { name: 'cmd', files: 28, lang: 'Go' },
+      { name: 'internal', files: 84, lang: 'Go' },
+      { name: 'deploy', files: 40, lang: 'YAML' },
+      { name: 'docs', files: 32, lang: 'Markdown' }
+    ],
+    showFooter: true,
+    // 星空与求 Star
+    minSkyStars: 20,
+    maxSkyStars: 120,
+    showStarCallout: true,
+    starCalloutText: '★ Star me?',
+    // 飘雪（由 commits 驱动）与树梢积雪
+    snowMode: 'auto',
+    branchSnow: 36,
+    wind: 0.30,
+    // 冰面滑行企鹅（固定 2 只依次滑行）
+    showPenguins: true,
+    showFootprints: true,
+    printLife: 'normal',
+    animalSpeed: 1.0,
+    // 装饰灯带（与 commit 解耦）
+    garlandStyle: 'warm',
+    waveSpeed: 1.0,
+    // 鹿车
+    flightMode: 'cruise',
+    reindeerCount: 3,
+    flightSpeed: 1.0,
+    // 主题与导出
+    theme: 'dark',
+    noAnim: false,
+    tab: 'svg',
+    stageBg: 'dark'
+  };
+
+  function escXml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function truncate(str, max) {
+    const s = String(str || '');
+    return s.length > max ? s.slice(0, Math.max(1, max - 1)) + '…' : s;
+  }
+
+  function fmtComma(n) {
+    return Number(n || 0).toLocaleString('en-US');
+  }
+
+  function fnv1a32(str) {
+    let h = 2166136261;
+    const s = String(str || 'repo-tree');
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shadeHex(hex, amt) {
+    const h = hex.replace('#', '');
+    const num = parseInt(h.length === 3 ? h.replace(/(.)/g, '$1$1') : h, 16);
+    const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+    const r = clamp(((num >> 16) & 255) * (1 + amt));
+    const g = clamp(((num >> 8) & 255) * (1 + amt));
+    const b = clamp((num & 255) * (1 + amt));
+    return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+  }
+
+  // 树木核心纵向坐标常量（上移留出雪岸缓冲带，确保树根稳坐雪丘而非冰面）
+  const STAR_CY = 142;
+  const TREE_TOP_Y = 152;
+  const TREE_BOT_Y = 468;
+
+  // 语言元数据查找与占比归一化
+  function getLangDef(key) {
+    return LANG_DEFS.find(l => l.key === key) || {
+      key: key || 'Other',
+      short: key ? String(key).slice(0, 4) : 'Other',
+      color: '#94a3b8',
+      exts: []
+    };
+  }
+
+  function getNormalizedLangs() {
+    const entries = Object.entries(state.langs || {})
+      .filter(([, v]) => Number(v) > 0)
+      .sort((a, b) => Number(b[1]) - Number(a[1]));
+    if (!entries.length) {
+      return [{ key: 'Go', short: 'Go', color: '#00ADD8', pct: 100 }];
+    }
+    const total = entries.reduce((sum, [, v]) => sum + Number(v), 0) || 1;
+    return entries.map(([k, v]) => {
+      const def = getLangDef(k);
+      return {
+        key: def.key,
+        short: def.short,
+        color: def.color,
+        pct: (Number(v) / total) * 100
+      };
+    });
+  }
+
+  // 计算字符串在等宽字体下的近似视觉宽度（中文/全角字符按 1.75 计）
+  function displayUnits(str) {
+    let u = 0;
+    const s = String(str || '');
+    for (let i = 0; i < s.length; i++) {
+      u += s.charCodeAt(i) > 255 ? 1.75 : 1;
+    }
+    return u;
+  }
+
+  function truncateUnits(str, maxUnits) {
+    const s = String(str || '');
+    if (displayUnits(s) <= maxUnits) return s;
+    let out = '';
+    let u = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      const cw = ch.charCodeAt(0) > 255 ? 1.75 : 1;
+      if (u + cw + 1 > maxUnits) return out + '…';
+      out += ch;
+      u += cw;
+    }
+    return out;
+  }
+
+  // Commit 非线性滑块映射（0..100 <-> 0..10000，滑块 24 约等于 420）
+  function commitsToSlider(commits) {
+    const c = Math.max(0, Math.min(10000, Number(commits) || 0));
+    return Math.round(100 * Math.pow(c / 10000, 1 / 2.22));
+  }
+
+  function sliderToCommits(val) {
+    const v = Math.max(0, Math.min(100, Number(val) || 0));
+    if (v <= 0) return 0;
+    return Math.round(10000 * Math.pow(v / 100, 2.22));
+  }
+
+  // 文件数 -> 松树层数（5..7 层）
+  function calcTiers(files) {
+    const n = Math.max(4, Number(files) || 4);
+    return Math.max(5, Math.min(7, Math.round(3.6 + Math.log2(n) * 0.31)));
+  }
+
+  // Star 数 -> 星空星数（对数映射并夹逼至 [minSkyStars, maxSkyStars]）
+  function calcSkyStarCount(stars, minS, maxS) {
+    const lo = Math.min(Number(minS) || 5, Number(maxS) || 40);
+    const hi = Math.max(Number(minS) || 5, Number(maxS) || 40);
+    const s = Math.max(0, Number(stars) || 0);
+    const ratio = Math.min(1, Math.log1p(s) / Math.log1p(20000));
+    return Math.max(lo, Math.min(hi, Math.round(lo + (hi - lo) * Math.pow(ratio, 1.1))));
+  }
+
+  // Commit 数 -> 飘雪片数（支持手动模式覆盖）
+  function calcSnowflakeCount(commits, snowMode) {
+    if (snowMode && snowMode !== 'auto' && Object.prototype.hasOwnProperty.call(SNOW_OVERRIDES, snowMode)) {
+      return SNOW_OVERRIDES[snowMode];
+    }
+    const c = Math.max(0, Number(commits) || 0);
+    if (c <= 0) return 4;
+    const ratio = Math.min(1, Math.log1p(c) / Math.log1p(10000));
+    return Math.max(4, Math.min(60, Math.round(4 + 56 * Math.pow(ratio, 1.75))));
+  }
+
+  // 任意高度 Y 处的松树轮廓半宽
+  function treeHalfWidthAtY(y) {
+    const t = Math.max(0, Math.min(1, (y - TREE_TOP_Y) / (TREE_BOT_Y - TREE_TOP_Y)));
+    return 14 + Math.pow(t, 0.92) * 144;
+  }
+
+  // 生成从上至下重叠的有机松枝层参数
+  function buildBoughTiers(count, rng) {
+    const tiers = [];
+    const span = TREE_BOT_Y - TREE_TOP_Y;
+    for (let i = 0; i < count; i++) {
+      const f0 = i / count;
+      const f1 = (i + 1) / count;
+      const topY = i === 0 ? TREE_TOP_Y : TREE_TOP_Y + span * (f0 - 0.095);
+      const botY = i === count - 1 ? TREE_BOT_Y : TREE_TOP_Y + span * (f1 + 0.025);
+      const topHalfW = i === 0 ? 0 : Math.max(10, treeHalfWidthAtY(topY) * 0.56);
+      const botHalfW = treeHalfWidthAtY(botY) * (0.97 + rng() * 0.06);
+      const droop = 10 + i * 2.2 + rng() * 3.5;
+      const lobes = Math.min(7, 4 + Math.floor((i / Math.max(1, count - 1)) * 3));
+      const sway = (rng() * 2 - 1) * 2.4;
+      tiers.push({ idx: i, topY, botY, topHalfW, botHalfW, droop, lobes, sway });
+    }
+    return tiers;
+  }
+
+  // 构建单层松枝本体、暗部接触阴影、月光棱线与蓬松雪边路径
+  function buildTierPaths(tier, rng) {
+    const cx = 400 + tier.sway;
+    const lx = cx - tier.botHalfW;
+    const rx = cx + tier.botHalfW;
+    const ty = tier.topY;
+    const by = tier.botY;
+    const tlx = cx - tier.topHalfW;
+    const trx = cx + tier.topHalfW;
+
+    // 外侧松针下垂轮廓
+    const rightSide = tier.idx === 0
+      ? `M ${cx.toFixed(1)} ${ty.toFixed(1)} C ${(cx + tier.botHalfW * 0.36).toFixed(1)} ${(ty + (by - ty) * 0.34).toFixed(1)} ${(rx - tier.botHalfW * 0.16).toFixed(1)} ${(by - 16).toFixed(1)} ${rx.toFixed(1)} ${(by - 2).toFixed(1)}`
+      : `M ${tlx.toFixed(1)} ${ty.toFixed(1)} L ${trx.toFixed(1)} ${ty.toFixed(1)} C ${(trx + (rx - trx) * 0.38).toFixed(1)} ${(ty + (by - ty) * 0.35).toFixed(1)} ${(rx - 10).toFixed(1)} ${(by - 14).toFixed(1)} ${rx.toFixed(1)} ${(by - 2).toFixed(1)}`;
+
+    // 底边圆润扇贝状松枝垂叶
+    const scallops = [];
+    const lobeCount = tier.lobes;
+    const segW = (rx - lx) / lobeCount;
+    for (let k = lobeCount - 1; k >= 0; k--) {
+      const xStart = lx + (k + 1) * segW;
+      const xEnd = lx + k * segW;
+      const edgeWeight = Math.abs((k + 0.5) / lobeCount - 0.5) * 2;
+      const depth = tier.droop * (0.72 + (1 - edgeWeight) * 0.48 + (rng() - 0.5) * 0.16);
+      const yEnd = k === 0 ? by - 2 : by + (rng() - 0.35) * 4;
+      scallops.push(
+        `Q ${(xStart - segW * 0.25).toFixed(1)} ${(by + depth).toFixed(1)} ${(xStart - segW * 0.5).toFixed(1)} ${(by + depth * 0.86).toFixed(1)} ` +
+        `Q ${(xEnd + segW * 0.22).toFixed(1)} ${(by + depth * 0.48).toFixed(1)} ${xEnd.toFixed(1)} ${yEnd.toFixed(1)}`
+      );
+    }
+
+    const leftSide = tier.idx === 0
+      ? `C ${(lx + tier.botHalfW * 0.16).toFixed(1)} ${(by - 16).toFixed(1)} ${(cx - tier.botHalfW * 0.36).toFixed(1)} ${(ty + (by - ty) * 0.34).toFixed(1)} ${cx.toFixed(1)} ${ty.toFixed(1)} Z`
+      : `C ${(lx + 10).toFixed(1)} ${(by - 14).toFixed(1)} ${(tlx - (tlx - lx) * 0.38).toFixed(1)} ${(ty + (by - ty) * 0.35).toFixed(1)} ${tlx.toFixed(1)} ${ty.toFixed(1)} Z`;
+
+    const d = `${rightSide} ${scallops.join(' ')} ${leftSide}`;
+
+    // 上层松枝投射在下层的柔和暗部接触阴影
+    const aoD =
+      `M ${(lx + 6).toFixed(1)} ${(by + 2).toFixed(1)} ` +
+      `Q ${cx.toFixed(1)} ${(by + tier.droop + 11).toFixed(1)} ${(rx - 6).toFixed(1)} ${(by + 2).toFixed(1)} ` +
+      `Q ${cx.toFixed(1)} ${(by + 2).toFixed(1)} ${(lx + 6).toFixed(1)} ${(by + 2).toFixed(1)} Z`;
+
+    // 轻微月光松针高光棱线
+    const ridges = [];
+    const ridgeCount = Math.min(4, lobeCount - 1);
+    for (let r = 1; r <= ridgeCount; r++) {
+      const rx0 = cx + ((r / (ridgeCount + 1)) - 0.5) * (tier.topHalfW * 1.15);
+      const rx1 = lx + (r / (ridgeCount + 1)) * (rx - lx);
+      const ry0 = ty + (by - ty) * 0.24;
+      const ry1 = by - 5 + rng() * 6;
+      ridges.push(`M ${rx0.toFixed(1)} ${ry0.toFixed(1)} Q ${((rx0 + rx1) * 0.5 + 3).toFixed(1)} ${((ry0 + ry1) * 0.5).toFixed(1)} ${rx1.toFixed(1)} ${ry1.toFixed(1)}`);
+    }
+
+    // 随 tree branchSnow 变化的蓬松雪边
+    const snowAmt = Math.max(0, Math.min(1, (Number(state.branchSnow) || 0) / 100));
+    const snowCaps = [];
+    if (snowAmt > 0.04) {
+      const thick = 3.2 + snowAmt * 6.8;
+      // 左侧尖端雪帽
+      const lw = segW * (0.58 + snowAmt * 0.36);
+      snowCaps.push(
+        `M ${(lx - 1.5).toFixed(1)} ${(by - 2.2).toFixed(1)} ` +
+        `Q ${(lx + lw * 0.42).toFixed(1)} ${(by - thick - 1.5).toFixed(1)} ${(lx + lw).toFixed(1)} ${(by + 1.2).toFixed(1)} ` +
+        `Q ${(lx + lw * 0.5).toFixed(1)} ${(by + thick * 0.72).toFixed(1)} ${(lx - 1.5).toFixed(1)} ${(by - 2.2).toFixed(1)} Z`
+      );
+      // 右侧尖端雪帽
+      const rw = segW * (0.58 + snowAmt * 0.36);
+      snowCaps.push(
+        `M ${(rx + 1.5).toFixed(1)} ${(by - 2.2).toFixed(1)} ` +
+        `Q ${(rx - rw * 0.42).toFixed(1)} ${(by - thick - 1.5).toFixed(1)} ${(rx - rw).toFixed(1)} ${(by + 1.2).toFixed(1)} ` +
+        `Q ${(rx - rw * 0.5).toFixed(1)} ${(by + thick * 0.72).toFixed(1)} ${(rx + 1.5).toFixed(1)} ${(by - 2.2).toFixed(1)} Z`
+      );
+      // 中部扇贝雪枕（覆盖度越高出现越多）
+      for (let m = 1; m < lobeCount - 1; m++) {
+        if (rng() > 0.25 + snowAmt * 0.75) continue;
+        const mx = lx + (m + 0.5) * segW;
+        const mw = segW * (0.36 + snowAmt * 0.24);
+        const my = by + tier.droop * 0.48 - 1.5;
+        snowCaps.push(
+          `M ${(mx - mw).toFixed(1)} ${my.toFixed(1)} ` +
+          `Q ${mx.toFixed(1)} ${(my - thick * 0.72).toFixed(1)} ${(mx + mw).toFixed(1)} ${(my + 0.5).toFixed(1)} ` +
+          `Q ${mx.toFixed(1)} ${(my + thick * 0.85).toFixed(1)} ${(mx - mw).toFixed(1)} ${my.toFixed(1)} Z`
+        );
+      }
+    }
+
+    return { d, aoD, ridgeD: ridges.join(' '), snowD: snowCaps.join(' ') };
+  }
+
+  // 空中圣诞老人鹿车（包含货箱礼物、圣诞老人、1–3 只奔跑驯鹿及完整金棕色牵绳与马具）
+  function buildSleighSvg(rng, flightMode) {
+    const deerCount = Math.max(1, Math.min(3, Math.round(Number(state.reindeerCount) || 3)));
+    const spd = Math.max(0.5, Number(state.flightSpeed) || 1.0);
+    const cruiseDur = (18 / spd).toFixed(2);
+    const bobDur = (3.2 / spd).toFixed(2);
+    const legDur = (0.65 / spd).toFixed(2);
+
+    // 魔法星尘拖尾
+    const trail =
+      `<g opacity="0.88">` +
+      `<path d="M -210 14 Q -130 4 -44 10 L -44 15 Q -130 14 -210 20 Z" fill="url(#trailGold)"/>` +
+      `<path d="M -165 4 Q -105 -4 -42 2 L -42 5 Q -105 2 -165 9 Z" fill="url(#trailIce)"/>` +
+      `<circle cx="-68" cy="6" r="1.6" fill="#fef08a" opacity="0.9"/>` +
+      `<circle cx="-96" cy="14" r="1.2" fill="#e0f2fe" opacity="0.82"/>` +
+      `<circle cx="-126" cy="8" r="1.5" fill="#fde68a" opacity="0.72"/>` +
+      `<circle cx="-152" cy="16" r="1.0" fill="#ffffff" opacity="0.6"/>` +
+      `</g>`;
+
+    // 车兜内 TopDirs 礼物货箱
+    const dirs = (state.topDirs || []).slice(0, 5);
+    const cargoSlots = [
+      { x: -30, y: -15, w: 16, h: 15, rot: -6 },
+      { x: -13, y: -18, w: 17, h: 18, rot: 4 },
+      { x: 2, y: -14, w: 15, h: 14, rot: 8 },
+      { x: -24, y: -26, w: 13, h: 11, rot: -10 },
+      { x: -9, y: -28, w: 12, h: 11, rot: 5 }
+    ];
+    const cargoSvg = dirs.map((d, idx) => {
+      const slot = cargoSlots[idx];
+      const col = getLangDef(d.lang).color;
+      const darkCol = shadeHex(col, -0.32);
+      const tag = escXml(truncate(d.name, 7));
+      return (
+        `<g transform="translate(${slot.x},${slot.y}) rotate(${slot.rot})">` +
+        `<rect x="0" y="0" width="${slot.w}" height="${slot.h}" rx="2" fill="${col}" stroke="${darkCol}" stroke-width="0.8"/>` +
+        `<rect x="${(slot.w * 0.5 - 1.4).toFixed(1)}" y="0" width="2.8" height="${slot.h}" fill="#fef3c7" opacity="0.92"/>` +
+        `<rect x="0" y="${(slot.h * 0.44).toFixed(1)}" width="${slot.w}" height="2.4" fill="#fef3c7" opacity="0.88"/>` +
+        `<path d="M ${(slot.w * 0.5).toFixed(1)} 0 Q ${(slot.w * 0.5 - 4).toFixed(1)} -4 ${(slot.w * 0.5 - 1.5).toFixed(1)} -0.8 Q ${(slot.w * 0.5 + 4).toFixed(1)} -4 ${(slot.w * 0.5 + 1.5).toFixed(1)} -0.8" fill="none" stroke="#fef3c7" stroke-width="1.1"/>` +
+        (idx < 3
+          ? `<text x="${(slot.w * 0.5).toFixed(1)}" y="-4.5" text-anchor="middle" font-size="5.6" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#fef9c3" opacity="0.92">${tag}</text>`
+          : '') +
+        `</g>`
+      );
+    }).join('');
+
+    // 圣诞老人
+    const santaSvg =
+      `<g transform="translate(24,-10)">` +
+      `<ellipse cx="0" cy="4" rx="8.5" ry="9" fill="#dc2626" stroke="#7f1d1d" stroke-width="0.7"/>` +
+      `<rect x="-8.5" y="4" width="17" height="3" rx="1" fill="#1e293b"/>` +
+      `<rect x="2.2" y="4" width="3.5" height="3" rx="0.6" fill="#f5c142"/>` +
+      `<circle cx="1" cy="-6" r="5.6" fill="#fed7aa"/>` +
+      `<path d="M -3.5 -3 Q 1.5 3.5 6.8 -3 Q 4 1 1 1.5 Q -2.2 1 -3.5 -3 Z" fill="#f8fafc"/>` +
+      `<circle cx="3.2" cy="-6.8" r="0.8" fill="#0f172a"/>` +
+      `<circle cx="5.2" cy="-5.2" r="1.2" fill="#fb7185" opacity="0.7"/>` +
+      `<path d="M -5.4 -9 Q -1 -19 -11 -13 L -8 -10 Q -2 -12 6.8 -9.2 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="0.6"/>` +
+      `<ellipse cx="0.6" cy="-9.2" rx="6.6" ry="2.2" fill="#f8fafc"/>` +
+      `<circle cx="-11.5" cy="-12.5" r="2.2" fill="#f8fafc"/>` +
+      `<path d="M 4 -1 L 12 4" stroke="#dc2626" stroke-width="3.6" stroke-linecap="round"/>` +
+      `<circle cx="12.5" cy="4.2" r="2.2" fill="#f8fafc"/>` +
+      `</g>`;
+
+    // 雪橇本体与金色滑轨
+    const sleighBodySvg =
+      `<g>` +
+      `<path d="M -38 -6 L 36 -6 L 34 10 L -34 10 Z" fill="#450a0a" opacity="0.9"/>` +
+      cargoSvg +
+      santaSvg +
+      `<path d="M -42 -12 C -32 -14 -26 -2 -10 -2 L 18 -2 C 26 -2 31 -10 39 -10 C 42 -6 41 2 35 10 L -31 10 C -39 8 -45 0 -42 -12 Z" fill="url(#sleighBody)" stroke="#fde68a" stroke-width="1.2"/>` +
+      `<path d="M -36 -4 C -24 2 -10 2 18 2 C 26 2 32 -2 38 -5" fill="none" stroke="#f5c142" stroke-width="1.1" opacity="0.88"/>` +
+      `<path d="M -28 10 L -28 16 M 18 10 L 18 16" stroke="#b45309" stroke-width="2.1" stroke-linecap="round"/>` +
+      `<path d="M -52 14 C -54 18 -46 18 -38 18 L 38 18 C 48 18 53 12 48 6" fill="none" stroke="#f5c142" stroke-width="2.4" stroke-linecap="round"/>` +
+      `<path d="M -52 13 C -53 16 -46 16.5 -38 16.5 L 38 16.5 C 47 16.5 51 11 47 6" fill="none" stroke="#fef9c3" stroke-width="0.9" opacity="0.85"/>` +
+      `</g>`;
+
+    // 驯鹿队列 + 完整拉绳（trace）与主缰绳（reins）
+    const deerPositions = [];
+    for (let i = 0; i < deerCount; i++) {
+      deerPositions.push({ dx: 88 + i * 48, dy: -i * 3 });
+    }
+
+    // 1. 下层拉绳：雪橇前钩 (40, 4) -> 每只驯鹿胸带前环
+    const traceLines = [];
+    for (let i = 0; i < deerPositions.length; i++) {
+      const p0x = i === 0 ? 40 : deerPositions[i - 1].dx + 10;
+      const p0y = i === 0 ? 4 : deerPositions[i - 1].dy + 3;
+      const p1x = deerPositions[i].dx + 10;
+      const p1y = deerPositions[i].dy + 3;
+      const midX = (p0x + p1x) * 0.5;
+      const midY = (p0y + p1y) * 0.5 + 4.2;
+      traceLines.push(
+        `<path d="M ${p0x.toFixed(1)} ${p0y.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${p1x.toFixed(1)} ${p1y.toFixed(1)}" fill="none" stroke="#92400e" stroke-width="2.0" stroke-linecap="round"/>` +
+        `<path d="M ${p0x.toFixed(1)} ${p0y.toFixed(1)} Q ${midX.toFixed(1)} ${midY.toFixed(1)} ${p1x.toFixed(1)} ${p1y.toFixed(1)}" fill="none" stroke="#fcd34d" stroke-width="0.9" stroke-linecap="round"/>`
+      );
+    }
+
+    // 2. 上层主缰绳：圣诞老人手部 (36.5, -5.8) -> 逐鹿串联至领头鹿笼头
+    const reinLines = [];
+    let rx0 = 36.5;
+    let ry0 = -5.8;
+    for (let i = 0; i < deerPositions.length; i++) {
+      const dp = deerPositions[i];
+      const rx1 = dp.dx + 22.5;
+      const ry1 = dp.dy - 7.5;
+      const cx = (rx0 + rx1) * 0.5;
+      const cy = Math.max(ry0, ry1) + (i === 0 ? 7.5 : 4.5);
+      reinLines.push(
+        `<path d="M ${rx0.toFixed(1)} ${ry0.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${rx1.toFixed(1)} ${ry1.toFixed(1)}" fill="none" stroke="#78350f" stroke-width="1.9" stroke-linecap="round"/>` +
+        `<path d="M ${rx0.toFixed(1)} ${ry0.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${rx1.toFixed(1)} ${ry1.toFixed(1)}" fill="none" stroke="#fde68a" stroke-width="1.0" stroke-linecap="round"/>`
+      );
+      rx0 = dp.dx + 12;
+      ry0 = dp.dy - 3.5;
+    }
+
+    // 3. 驯鹿躯干、奔跑动画腿部与金色马具
+    const deerSvgs = deerPositions.map((dp, i) => {
+      const isLead = i === deerCount - 1;
+      const legDelay = (-(i * 0.19)).toFixed(2);
+      const coat = i % 2 === 0 ? '#9a653d' : '#8b5732';
+      const belly = '#d6b08a';
+      return (
+        `<g transform="translate(${dp.dx},${dp.dy})">` +
+        // 奔跑前/后腿
+        `<g class="deer-leg-back" style="animation-duration:${legDur}s;animation-delay:${legDelay}s">` +
+        `<path d="M -8 5 L -13 13 L -18 16" fill="none" stroke="#6b3f20" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="M -4 5 L -7 14 L -11 19" fill="none" stroke="${coat}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `</g>` +
+        `<g class="deer-leg-front" style="animation-duration:${legDur}s;animation-delay:${legDelay}s">` +
+        `<path d="M 10 5 L 17 12 L 22 14" fill="none" stroke="#6b3f20" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `<path d="M 13 5 L 19 11 L 25 10" fill="none" stroke="${coat}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` +
+        `</g>` +
+        // 尾巴、躯干与脖颈
+        `<ellipse cx="-16" cy="-1" rx="3.2" ry="1.8" fill="#fef3c7" transform="rotate(-24,-16,-1)"/>` +
+        `<ellipse cx="0" cy="2" rx="15.5" ry="6.8" fill="${coat}" stroke="#5b3419" stroke-width="0.7"/>` +
+        `<ellipse cx="1" cy="5.2" rx="11.5" ry="2.8" fill="${belly}" opacity="0.75"/>` +
+        `<path d="M 9 -1 L 16 -10 L 21 -8 L 13 3 Z" fill="${coat}"/>` +
+        // 马具：胸背金带、腹带、铃铛项圈
+        `<path d="M -1 -4.6 L -1 8.8" fill="none" stroke="#78350f" stroke-width="2.3"/>` +
+        `<path d="M -1 -4.6 L -1 8.8" fill="none" stroke="#f5c142" stroke-width="1.0"/>` +
+        `<path d="M 7 -3.8 Q 11 1.5 13 6.2" fill="none" stroke="#78350f" stroke-width="2.4" stroke-linecap="round"/>` +
+        `<path d="M 7 -3.8 Q 11 1.5 13 6.2" fill="none" stroke="#f5c142" stroke-width="1.1" stroke-linecap="round"/>` +
+        `<path d="M 10 -4.8 Q 14.5 -3.6 17.6 -1.5" fill="none" stroke="#dc2626" stroke-width="2.3" stroke-linecap="round"/>` +
+        `<circle cx="15.4" cy="-1.2" r="1.7" fill="#fde047" stroke="#b45309" stroke-width="0.5"/>` +
+        // 鹿头、鹿耳、鹿角与笼头
+        `<ellipse cx="21" cy="-9" rx="6.8" ry="3.8" fill="${coat}" transform="rotate(8,21,-9)"/>` +
+        `<ellipse cx="16.2" cy="-12.5" rx="3.4" ry="1.3" fill="#6b3f20" transform="rotate(-38,16.2,-12.5)"/>` +
+        `<path d="M 18.5 -12 L 17.5 -20 M 17.8 -16 L 14.5 -18.5 M 18 -15.5 L 21.5 -18.2 M 20 -12 L 22 -19.5 M 21 -16 L 24.5 -17.8" fill="none" stroke="#5b3419" stroke-width="1.2" stroke-linecap="round"/>` +
+        `<path d="M 21.8 -11.5 L 24.5 -6.2" fill="none" stroke="#f5c142" stroke-width="1.15" stroke-linecap="round"/>` +
+        `<circle cx="22.8" cy="-7.6" r="1.1" fill="#fde047"/>` +
+        `<circle cx="20.6" cy="-9.9" r="0.9" fill="#0f172a"/>` +
+        (isLead
+          ? `<circle cx="27.8" cy="-8.2" r="6.8" fill="#ef4444" class="rudolph-glow"/><circle cx="27.8" cy="-8.2" r="2.2" fill="#ef4444"/><circle cx="27.2" cy="-8.8" r="0.7" fill="#fee2e2"/>`
+          : `<circle cx="27.5" cy="-8.2" r="1.5" fill="#1e293b"/>`) +
+        `</g>`
+      );
+    }).join('');
+
+    const inner = trail + traceLines.join('') + sleighBodySvg + deerSvgs + reinLines.join('');
+    if (flightMode === 'cruise') {
+      return `<g class="sleigh-cruise" style="animation-duration:${cruiseDur}s"><g class="sleigh-bob" style="animation-duration:${bobDur}s">${inner}</g></g>`;
+    }
+    if (flightMode === 'hover') {
+      return `<g transform="translate(360,66) scale(0.82)"><g class="sleigh-bob" style="animation-duration:${bobDur}s">${inner}</g></g>`;
+    }
+    return `<g transform="translate(360,66) scale(0.82)">${inner}</g>`;
+  }
+
+  // 写实肚皮滑行帝企鹅（本地原点 (0,0) 紧贴冰面，面向右侧 +x）
+  function slidingEmperorInner({ wingCls, feetCls, sprayCls, isStatic }) {
+    return (
+      `<g>` +
+      // 冰面柔和倒影
+      `<g opacity="0.24" transform="scale(1,-0.34) translate(0,-2)">` +
+      `<ellipse cx="-2" cy="-9" rx="28" ry="10" fill="url(#penguinReflectGrad)"/>` +
+      `<ellipse cx="26" cy="-12" rx="10" ry="6.2" fill="url(#penguinReflectGrad)"/>` +
+      `</g>` +
+      // 接触阴影
+      `<ellipse cx="-1" cy="1.2" rx="34" ry="3.8" fill="url(#pgContactGrad)"/>` +
+      // 破冰雪沫飞溅
+      `<g class="${isStatic ? '' : sprayCls}">` +
+      `<ellipse cx="-28" cy="-1.5" rx="9" ry="3.8" fill="url(#pgSnowPuff)"/>` +
+      `<circle cx="-36" cy="-5.2" r="2.2" fill="#ffffff" opacity="0.88"/>` +
+      `<circle cx="-41" cy="-2.8" r="1.4" fill="#e0f2fe" opacity="0.8"/>` +
+      `<circle cx="-33" cy="-8.5" r="1.2" fill="#ffffff" opacity="0.72"/>` +
+      `<ellipse cx="20" cy="-0.8" rx="6.5" ry="2.2" fill="url(#pgSnowPuff)"/>` +
+      `</g>` +
+      // 拖尾双蹼爪（踢水动作）
+      `<g class="${feetCls}">` +
+      `<path d="M -22 -6 L -34 -3 L -38 -1 L -30 0.5 L -22 -2.5 Z" fill="#1e293b" stroke="#0b111c" stroke-width="0.6"/>` +
+      `<path d="M -24 -4.5 L -33 -0.5 L -37 1.2 L -29 2 L -22 -1 Z" fill="#334155" stroke="#0f172a" stroke-width="0.5"/>` +
+      `</g>` +
+      // 流线型蓝黑背羽与象牙白肚皮
+      `<path d="M -26 -3.5 C -23 -16 -6 -20 14 -16 C 22 -14 27 -9 27 -3.5 C 24 0.5 -20 1.2 -26 -3.5 Z" fill="url(#empBackGrad)" stroke="#070c14" stroke-width="0.7"/>` +
+      `<path d="M -22 -2.6 C -16 -10.5 6 -11.5 23 -7.5 C 26 -5.5 26 -2.4 22 -0.6 C 9 1.0 -14 0.9 -22 -2.6 Z" fill="url(#empBellyGrad)"/>` +
+      // 月光冷色背脊边缘高光
+      `<path d="M -18 -13 C -4 -17.5 11 -16.5 22 -12" fill="none" stroke="#93c5fd" stroke-width="1.0" stroke-linecap="round" opacity="0.52"/>` +
+      // 头部、金橙色耳斑、弧形细喙与眼神高光
+      `<path d="M 19 -14.5 C 24 -19 32 -18.5 34.5 -12.5 C 35.5 -8.5 32 -5.5 25 -6 C 21 -7 18 -11 19 -14.5 Z" fill="#0d1522" stroke="#05080f" stroke-width="0.6"/>` +
+      `<path d="M 21.5 -12 C 25.5 -13.5 29 -11.5 27.5 -7.8 C 25.2 -6.5 22 -7.8 21.5 -12 Z" fill="url(#empEarPatch)"/>` +
+      `<path d="M 33.8 -12.8 L 43.2 -10.6 L 34.2 -8.8 Z" fill="#1e293b"/>` +
+      `<path d="M 34.2 -10.4 L 41.8 -10.2 L 34.4 -9.0 Z" fill="#f97316"/>` +
+      `<circle cx="29.4" cy="-12.6" r="1.35" fill="#020617"/>` +
+      `<circle cx="29.8" cy="-13.0" r="0.45" fill="#ffffff"/>` +
+      // 镰刀形后掠鳍翅
+      `<g class="${wingCls}">` +
+      `<path d="M 9 -10 C -1 -12 -14 -8 -21 -2.5 C -12 -2 -1 -4.5 9 -7.2 Z" fill="url(#empFlipperGrad)" stroke="#060b14" stroke-width="0.6"/>` +
+      `<path d="M 6 -9 C -2 -10.2 -11 -7.2 -17 -3.4" fill="none" stroke="#64748b" stroke-width="0.7" opacity="0.55"/>` +
+      `</g>` +
+      `</g>`
+    );
+  }
+
+  // 固定 2 只在全宽冰面上依次肚皮滑行的写实帝企鹅
+  function buildPenguinsSvg(isStatic) {
+    if (!state.showPenguins) {
+      return { css: '', iceTracksSvg: '', penguinsSvg: '' };
+    }
+    const spd = Math.max(0.5, Number(state.animalSpeed) || 1.0);
+    const dur = (13.0 / spd).toFixed(2);
+    const delay1 = (-Number(dur) * 0.62).toFixed(2);
+    const delay2 = (-Number(dur) * 0.25).toFixed(2);
+    const minOp = state.printLife === 'fast' ? 0.16 : state.printLife === 'long' ? 0.72 : 0.40;
+    const maxOp = state.printLife === 'fast' ? 0.76 : state.printLife === 'long' ? 0.96 : 0.86;
+    const grooveOp = isStatic ? maxOp : Math.max(0.42, maxOp * 0.86);
+
+    const tracks = [];
+    if (state.showFootprints) {
+      // 双道铺满全宽（x=0..800）的简洁冰面滑痕，随企鹅依次掠过呈现光泽深浅起伏
+      tracks.push(
+        `<g class="${isStatic ? '' : 'pg-ice-groove'}" style="opacity:${grooveOp}">` +
+        `<path d="M 0 520 Q 220 518 440 520 Q 640 522 800 519" fill="none" stroke-width="4.6" class="fp-groove"/>` +
+        `<path d="M 0 522 Q 220 520 440 522 Q 640 524 800 521" fill="none" stroke-width="0.9" class="fp-rim"/>` +
+        `</g>` +
+        `<g class="${isStatic ? '' : 'pg-ice-groove'}" style="opacity:${grooveOp};${isStatic ? '' : `animation-delay:${delay2}s`}">` +
+        `<path d="M 0 530 Q 240 532 480 529 Q 660 527 800 530" fill="none" stroke-width="5.8" class="fp-groove"/>` +
+        `<path d="M 0 532.5 Q 240 534.5 480 531.5 Q 660 529.5 800 532.5" fill="none" stroke-width="1.0" class="fp-rim"/>` +
+        `</g>`
+      );
+    }
+
+    // 第 2 只（后排稍远、体型略小，完全落在冰面岸线下方）
+    const p2 =
+      `<g class="${isStatic ? '' : 'pg-slide-b'}" style="${isStatic ? '' : `animation-delay:${delay2}s`}" transform="${isStatic ? 'translate(226,520) scale(0.78)' : ''}">` +
+      slidingEmperorInner({
+        wingCls: isStatic ? '' : 'pg-slide-wing',
+        feetCls: isStatic ? '' : 'pg-slide-feet',
+        sprayCls: 'pg-slide-spray',
+        isStatic
+      }) +
+      `</g>`;
+
+    // 第 1 只（前排领滑，体型略大，与底栏留出充足间距）
+    const p1 =
+      `<g class="${isStatic ? '' : 'pg-slide-a'}" transform="${isStatic ? 'translate(546,530) scale(0.88)' : ''}">` +
+      slidingEmperorInner({
+        wingCls: isStatic ? '' : 'pg-slide-wing',
+        feetCls: isStatic ? '' : 'pg-slide-feet',
+        sprayCls: 'pg-slide-spray',
+        isStatic
+      }) +
+      `</g>`;
+
+    const css = isStatic ? '' : `
+      @keyframes pg-glide-a {
+        0% { transform: translate(-92px,530px) scale(0.88); }
+        100% { transform: translate(892px,530px) scale(0.88); }
+      }
+      @keyframes pg-glide-b {
+        0% { transform: translate(-88px,520px) scale(0.78); }
+        100% { transform: translate(888px,520px) scale(0.78); }
+      }
+      @keyframes pg-slide-wing-row { 0%,100% { transform: rotate(4deg); } 50% { transform: rotate(-14deg); } }
+      @keyframes pg-slide-kick-anim { 0%,100% { transform: rotate(-8deg); } 50% { transform: rotate(10deg); } }
+      @keyframes pg-slide-spray-anim { 0%,100% { opacity: 0.46; transform: translate(0,0) scale(0.92); } 50% { opacity: 0.94; transform: translate(-4px,-1.5px) scale(1.12); } }
+      @keyframes pg-ice-groove-pulse { 0%,100% { opacity: ${minOp}; } 50% { opacity: ${maxOp}; } }
+      .pg-slide-a { animation: pg-glide-a ${dur}s linear ${delay1}s infinite; }
+      .pg-slide-b { animation: pg-glide-b ${dur}s linear infinite; }
+      .pg-slide-wing { transform-origin: 8px -9px; animation: pg-slide-wing-row ${(1.15 / spd).toFixed(2)}s ease-in-out infinite; }
+      .pg-slide-feet { transform-origin: -22px -4px; animation: pg-slide-kick-anim ${(0.72 / spd).toFixed(2)}s ease-in-out infinite; }
+      .pg-slide-spray { animation: pg-slide-spray-anim ${(0.85 / spd).toFixed(2)}s ease-in-out infinite; }
+      .pg-ice-groove { animation: pg-ice-groove-pulse ${dur}s ease-in-out infinite; }
+    `;
+
+    return {
+      css,
+      iceTracksSvg: tracks.join(''),
+      penguinsSvg: p2 + p1
+    };
+  }
+
+  function generateSvg(forceStatic) {
+    const isStatic = Boolean(forceStatic || state.noAnim);
+    const effectiveFlightMode = state.flightMode === 'hidden'
+      ? 'hidden'
+      : (isStatic ? 'static' : state.flightMode);
+    const rng = mulberry32(fnv1a32(state.title || 'repo-tree'));
+    const tierCount = calcTiers(state.files);
+    const skyStarCount = calcSkyStarCount(state.stars, state.minSkyStars, state.maxSkyStars);
+    const flakeCount = calcSnowflakeCount(state.commits, state.snowMode);
+    const langs = getNormalizedLangs();
+
+    // 1. 星空（由 Star 数映射并夹逼在 minSkyStars..maxSkyStars 之间）
+    const skyStars = [];
+    for (let i = 0; i < skyStarCount; i++) {
+      let sx = 16 + rng() * 768;
+      let sy = 14 + rng() * 432;
+      // 避开右上角满月圆盘区域
+      if (Math.hypot(sx - 668, sy - 96) < 56) {
+        sx = (sx + 260) % 740 + 20;
+      }
+      const sr = 0.75 + rng() * 1.45;
+      const op = (0.38 + rng() * 0.6).toFixed(2);
+      const colors = ['#f8fafc', '#fef9c3', '#e0f2fe', '#ffffff'];
+      const fill = colors[Math.floor(rng() * colors.length)];
+      const dl = (rng() * 4.5).toFixed(2);
+      const dur = (2.8 + rng() * 3.0).toFixed(2);
+      if (i % 9 === 0) {
+        const s = (sr * 2.1).toFixed(1);
+        skyStars.push(
+          `<g class="sky-star ${isStatic ? '' : 'twinkle'}" style="${isStatic ? '' : `animation-duration:${dur}s;animation-delay:${dl}s`}" transform="translate(${sx.toFixed(1)},${sy.toFixed(1)})">` +
+          `<path d="M 0 ${-s} L ${(sr * 0.48).toFixed(1)} ${(-sr * 0.48).toFixed(1)} L ${s} 0 L ${(sr * 0.48).toFixed(1)} ${(sr * 0.48).toFixed(1)} L 0 ${s} L ${(-sr * 0.48).toFixed(1)} ${(sr * 0.48).toFixed(1)} L ${-s} 0 L ${(-sr * 0.48).toFixed(1)} ${(-sr * 0.48).toFixed(1)} Z" fill="${fill}" opacity="${op}"/>` +
+          `</g>`
+        );
+      } else {
+        skyStars.push(
+          `<circle class="sky-star ${isStatic ? '' : 'twinkle'}" style="${isStatic ? '' : `animation-duration:${dur}s;animation-delay:${dl}s`}" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="${sr.toFixed(2)}" fill="${fill}" opacity="${op}"/>`
+        );
+      }
+    }
+
+    // 2. 分层松树几何（按自底向上顺序写入 tierSvgs，使上层松枝阴影自然压在下层之上）
+    const boughTiers = buildBoughTiers(tierCount, rng);
+    const aoSvgs = [];
+    const tierSvgs = [];
+    const ridgeSvgs = [];
+    const snowTrimSvgs = [];
+    for (let i = boughTiers.length - 1; i >= 0; i--) {
+      const t = boughTiers[i];
+      const paths = buildTierPaths(t, rng);
+      const gradId = i % 2 === 0 ? 'pineGrad0' : 'pineGrad1';
+      if (i < boughTiers.length - 1) {
+        tierSvgs.push(`<path d="${paths.aoD}" fill="#041812" opacity="0.34"/>`);
+      }
+      tierSvgs.push(`<path d="${paths.d}" fill="url(#${gradId})" stroke="#062319" stroke-width="0.9"/>`);
+      if (paths.ridgeD) {
+        tierSvgs.push(`<path d="${paths.ridgeD}" fill="none" stroke="#4ade80" stroke-width="0.9" stroke-linecap="round" opacity="0.14"/>`);
+      }
+      if (paths.snowD) {
+        tierSvgs.push(`<path d="${paths.snowD}" class="snow-trim"/>`);
+      }
+    }
+
+    // 3. 装饰性彩灯带（独立于 Commit）
+    const garlandWires = [];
+    const garlandBulbs = [];
+    const palettes = {
+      warm: ['#fef08a', '#f5c142', '#fde68a', '#fef9c3'],
+      vintage: ['#ef4444', '#34d399', '#38bdf8', '#fbbf24', '#c084fc'],
+      champagne: ['#f8fafc', '#e0f2fe', '#fef9c3', '#f1f5f9']
+    };
+    if (state.garlandStyle !== 'off' && palettes[state.garlandStyle]) {
+      const pal = palettes[state.garlandStyle];
+      const wireCount = Math.max(3, Math.min(6, tierCount - 1));
+      let bulbIdx = 0;
+      for (let w = 0; w < wireCount; w++) {
+        const yBase = TREE_TOP_Y + 42 + (w / Math.max(1, wireCount - 1)) * (TREE_BOT_Y - TREE_TOP_Y - 76);
+        const half = treeHalfWidthAtY(yBase) * 0.86;
+        const p0x = 400 - half;
+        const p0y = yBase - 6;
+        const p2x = 400 + half;
+        const p2y = yBase + 4;
+        const cx = 400;
+        const cy = yBase + 16 + w * 2;
+        garlandWires.push(
+          `<path d="M ${p0x.toFixed(1)} ${p0y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2x.toFixed(1)} ${p2y.toFixed(1)}" fill="none" stroke="#1e293b" stroke-width="1.35" opacity="0.82"/>`
+        );
+        const count = 6 + w * 2;
+        for (let b = 0; b < count; b++) {
+          const u = 0.08 + (b / Math.max(1, count - 1)) * 0.84;
+          const mu = 1 - u;
+          const bx = mu * mu * p0x + 2 * mu * u * cx + u * u * p2x;
+          const by = mu * mu * p0y + 2 * mu * u * cy + u * u * p2y;
+          const col = pal[bulbIdx % pal.length];
+          const delay = (-(bulbIdx * 0.14)).toFixed(2);
+          garlandBulbs.push(
+            `<g class="${isStatic ? '' : 'garland-bulb'}" style="${isStatic ? '' : `animation-delay:${delay}s`}" transform="translate(${bx.toFixed(1)},${by.toFixed(1)})">` +
+            `<circle r="6.2" fill="${col}" opacity="0.24"/>` +
+            `<circle r="2.7" fill="${col}" stroke="#0f172a" stroke-width="0.45"/>` +
+            `<circle cx="-0.7" cy="-0.8" r="0.8" fill="#ffffff" opacity="0.9"/>` +
+            `</g>`
+          );
+          bulbIdx++;
+        }
+      }
+    }
+
+    // 4. 语言彩球（按语言占比分配并严格内嵌在松枝轮廓内，避免相互重叠）
+    const ornamentCount = Math.min(34, Math.max(12, Math.round(8 + Math.log2(Math.max(4, state.files)) * 2.4)));
+    const ornamentLangs = [];
+    for (let i = 0; i < ornamentCount; i++) {
+      const target = ((i + 0.5) / ornamentCount) * 100;
+      let acc = 0;
+      let picked = langs[0];
+      for (const l of langs) {
+        acc += l.pct;
+        if (target <= acc) { picked = l; break; }
+      }
+      ornamentLangs.push(picked);
+    }
+    const ornaments = [];
+    const placedOrns = [];
+    for (let i = 0; i < ornamentCount; i++) {
+      const lang = ornamentLangs[i];
+      const r = 4.6 + rng() * 2.4;
+      let bestX = 400;
+      let bestY = TREE_TOP_Y + 42;
+      let bestScore = -1;
+      for (let attempt = 0; attempt < 10; attempt++) {
+        const oy = TREE_TOP_Y + 34 + Math.pow((i + 0.5) / ornamentCount, 0.78) * (TREE_BOT_Y - TREE_TOP_Y - 58) + (rng() - 0.5) * 18;
+        const clampedY = Math.max(TREE_TOP_Y + 30, Math.min(TREE_BOT_Y - 18, oy));
+        const half = Math.max(8, treeHalfWidthAtY(clampedY) * 0.76);
+        const ox = 400 + (rng() * 2 - 1) * half;
+        let minDist = Infinity;
+        for (const p of placedOrns) {
+          const d = Math.hypot(ox - p.x, clampedY - p.y) - (r + p.r);
+          if (d < minDist) minDist = d;
+        }
+        if (minDist >= 6) { bestX = ox; bestY = clampedY; break; }
+        if (minDist > bestScore) { bestScore = minDist; bestX = ox; bestY = clampedY; }
+      }
+      placedOrns.push({ x: bestX, y: bestY, r });
+      const darkCol = shadeHex(lang.color, -0.34);
+      const lightCol = shadeHex(lang.color, 0.28);
+      ornaments.push(
+        `<g transform="translate(${bestX.toFixed(1)},${bestY.toFixed(1)})">` +
+        `<line x1="0" y1="${(-r - 3.6).toFixed(1)}" x2="0" y2="${(-r + 0.2).toFixed(1)}" stroke="#cbd5e1" stroke-width="0.7" opacity="0.7"/>` +
+        `<rect x="-1.5" y="${(-r - 1.2).toFixed(1)}" width="3" height="2" rx="0.6" fill="#cbd5e1"/>` +
+        `<circle r="${r.toFixed(1)}" fill="${lang.color}" stroke="${darkCol}" stroke-width="0.85"/>` +
+        `<circle cx="${(-r * 0.22).toFixed(1)}" cy="${(-r * 0.22).toFixed(1)}" r="${(r * 0.62).toFixed(1)}" fill="${lightCol}" opacity="0.32"/>` +
+        `<path d="M ${(-r * 0.45).toFixed(1)} ${(-r * 0.15).toFixed(1)} A ${(r * 0.55).toFixed(1)} ${(r * 0.55).toFixed(1)} 0 0 1 ${(-r * 0.05).toFixed(1)} ${(-r * 0.55).toFixed(1)}" fill="none" stroke="#ffffff" stroke-width="1.1" stroke-linecap="round" opacity="0.82"/>` +
+        `</g>`
+      );
+    }
+
+    // 5. TODO（琥珀小菱形吊签）与 FIXME（红灯球警戒）
+    const todoDraw = Math.min(16, state.todo);
+    const todoSvgs = [];
+    for (let i = 0; i < todoDraw; i++) {
+      const ty = TREE_TOP_Y + 46 + rng() * (TREE_BOT_Y - TREE_TOP_Y - 82);
+      const half = treeHalfWidthAtY(ty) * 0.70;
+      const tx = 400 + (rng() * 2 - 1) * half;
+      todoSvgs.push(
+        `<g transform="translate(${tx.toFixed(1)},${ty.toFixed(1)})">` +
+        `<line x1="0" y1="-6" x2="0" y2="-2.8" stroke="#fef3c7" stroke-width="0.7" opacity="0.75"/>` +
+        `<polygon points="0,-3.2 3.8,1.6 0,6.4 -3.8,1.6" fill="#f59e0b" stroke="#78350f" stroke-width="0.65"/>` +
+        `<circle cx="-1" cy="0.3" r="0.8" fill="#fef3c7" opacity="0.85"/>` +
+        `</g>`
+      );
+    }
+
+    const fixmeDraw = Math.min(14, state.fixme);
+    const fixmeSvgs = [];
+    for (let i = 0; i < fixmeDraw; i++) {
+      const fy = TREE_TOP_Y + 72 + rng() * (TREE_BOT_Y - TREE_TOP_Y - 98);
+      const half = treeHalfWidthAtY(fy) * 0.72;
+      const fx = 400 + (rng() * 2 - 1) * half;
+      const dl = (rng() * 0.9).toFixed(2);
+      fixmeSvgs.push(
+        `<g class="fixme-beacon" style="animation-delay:${dl}s" transform="translate(${fx.toFixed(1)},${fy.toFixed(1)})">` +
+        `<circle r="7.5" fill="#ef4444" opacity="0.28"/>` +
+        `<circle r="3.6" fill="#ef4444" stroke="#7f1d1d" stroke-width="0.7"/>` +
+        `<circle cx="-1.1" cy="-1.1" r="1.0" fill="#fee2e2" opacity="0.9"/>` +
+        `</g>`
+      );
+    }
+
+    // 5b. 树根处 FIXME 黑煤块（稳放于上方雪丘，不进入冰面）
+    const coalCount = state.fixme > 0 ? Math.min(6, Math.max(1, Math.ceil(state.fixme / 2))) : 0;
+    const coalSvgs = [];
+    const coalSpots = [
+      { x: 374, y: 488 }, { x: 426, y: 489 }, { x: 363, y: 490 },
+      { x: 438, y: 490 }, { x: 382, y: 491 }, { x: 418, y: 491 }
+    ];
+    for (let i = 0; i < coalCount; i++) {
+      const sp = coalSpots[i];
+      const sc = (0.85 + rng() * 0.3).toFixed(2);
+      coalSvgs.push(
+        `<g transform="translate(${sp.x},${sp.y}) scale(${sc})">` +
+        `<ellipse cx="0" cy="2.6" rx="6.2" ry="1.8" class="trunk-shadow"/>` +
+        `<path d="M -5.4 1.6 L -4.2 -3.4 L 0.6 -4.6 L 5.0 -2.2 L 5.6 1.8 L 0.8 2.8 Z" fill="#1e293b" stroke="#020617" stroke-width="0.6"/>` +
+        `<path d="M -3.4 -3.1 L 0.4 -4.3 L 3.4 -2.6 L 0.2 -1.8 Z" fill="#e2e8f0" opacity="0.58"/>` +
+        `</g>`
+      );
+    }
+
+    // 6. 鹿车隐藏时，把 TopDirs 目录礼盒放回树根两侧雪丘上（与冰面明确分隔）
+    const groundGifts = [];
+    if (effectiveFlightMode === 'hidden') {
+      const dirs = (state.topDirs || []).slice(0, 5);
+      const giftSpots = [338, 456, 306, 488, 368];
+      dirs.forEach((d, idx) => {
+        const col = getLangDef(d.lang).color;
+        const w = 22 + (idx % 2) * 4;
+        const h = 16 + ((idx * 3) % 7);
+        const gx = giftSpots[idx] - w * 0.5;
+        const gy = 493 - h;
+        const lbl = escXml(truncate(d.name, 7));
+        groundGifts.push(
+          `<g>` +
+          `<ellipse cx="${(gx + w * 0.5).toFixed(1)}" cy="493.5" rx="${(w * 0.56).toFixed(1)}" ry="2.2" class="trunk-shadow"/>` +
+          `<rect x="${gx.toFixed(1)}" y="${gy.toFixed(1)}" width="${w}" height="${h}" rx="2.4" fill="${col}" stroke="${shadeHex(col, -0.34)}" stroke-width="0.8"/>` +
+          `<rect x="${(gx + w * 0.5 - 1.8).toFixed(1)}" y="${gy.toFixed(1)}" width="3.6" height="${h}" fill="#fef3c7" opacity="0.92"/>` +
+          `<rect x="${gx.toFixed(1)}" y="${(gy + h * 0.5 - 1.5).toFixed(1)}" width="${w}" height="3" fill="#fef3c7" opacity="0.88"/>` +
+          `<path d="M ${(gx + w * 0.5).toFixed(1)} ${gy.toFixed(1)} Q ${(gx + w * 0.5 - 6).toFixed(1)} ${(gy - 5.5).toFixed(1)} ${(gx + w * 0.5 - 2).toFixed(1)} ${(gy - 1).toFixed(1)} Q ${(gx + w * 0.5 + 6).toFixed(1)} ${(gy - 5.5).toFixed(1)} ${(gx + w * 0.5 + 2).toFixed(1)} ${(gy - 1).toFixed(1)}" fill="none" stroke="#fef3c7" stroke-width="1.3"/>` +
+          `<text x="${(gx + w * 0.5).toFixed(1)}" y="${(gy - 5).toFixed(1)}" text-anchor="middle" font-size="7" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" class="footer-text" opacity="0.9">${lbl}</text>` +
+          `</g>`
+        );
+      });
+    }
+
+    // 7. 精致树顶五角星顶点与「求 Star」漂浮气泡
+    const starPts = [];
+    for (let k = 0; k < 10; k++) {
+      const ang = (-Math.PI / 2) + (k * Math.PI) / 5;
+      const rad = k % 2 === 0 ? 13 : 5.4;
+      starPts.push(`${(Math.cos(ang) * rad).toFixed(1)},${(Math.sin(ang) * rad).toFixed(1)}`);
+    }
+    const calloutRaw = (state.starCalloutText || '').trim();
+    let starCalloutSvg = '';
+    if (state.showStarCallout && calloutRaw) {
+      const clipped = truncateUnits(calloutRaw, 18);
+      const bw = Math.max(58, Math.round(displayUnits(clipped) * 6.9 + 18));
+      starCalloutSvg =
+        `<g class="star-callout" transform="translate(420,114)">` +
+        `<polygon points="5,7 -2,14 14,9" class="callout-bg" stroke-width="0.9"/>` +
+        `<rect x="0" y="-12" width="${bw}" height="22" rx="11" class="callout-bg" stroke-width="1"/>` +
+        `<text x="${(bw / 2).toFixed(1)}" y="3" text-anchor="middle" font-size="10.5" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" class="callout-text">${escXml(clipped)}</text>` +
+        `</g>`;
+    }
+
+    // 8. 三层景深飘雪（由 commits 驱动 flakeCount 与 wind 驱动风偏）
+    const windDx = Math.round((Number(state.wind) || 0) * 140);
+    const farF = [], midF = [], nearF = [];
+    for (let i = 0; i < flakeCount; i++) {
+      const fx = rng() * 860 - 30;
+      const fy0 = rng() * 525;
+      const bucket = i % 10;
+      if (bucket < 5) {
+        const r = (0.9 + rng() * 0.9).toFixed(1);
+        const op = (0.28 + rng() * 0.28).toFixed(2);
+        const dur = (11.5 + rng() * 5).toFixed(2);
+        const delay = (-rng() * 14).toFixed(2);
+        farF.push(
+          isStatic
+            ? `<circle cx="${fx.toFixed(1)}" cy="${fy0.toFixed(1)}" r="${r}" fill="#e2e8f0" opacity="${op}"/>`
+            : `<g class="flake-far" style="animation-duration:${dur}s;animation-delay:${delay}s"><circle cx="${fx.toFixed(1)}" cy="0" r="${r}" fill="#e2e8f0" opacity="${op}"/></g>`
+        );
+      } else if (bucket < 8) {
+        const r = (1.6 + rng() * 1.1).toFixed(1);
+        const op = (0.48 + rng() * 0.30).toFixed(2);
+        const dur = (8.0 + rng() * 3.5).toFixed(2);
+        const delay = (-rng() * 10).toFixed(2);
+        midF.push(
+          isStatic
+            ? `<circle cx="${fx.toFixed(1)}" cy="${fy0.toFixed(1)}" r="${r}" fill="#f1f5f9" opacity="${op}"/>`
+            : `<g class="flake-mid" style="animation-duration:${dur}s;animation-delay:${delay}s"><circle cx="${fx.toFixed(1)}" cy="0" r="${r}" fill="#f1f5f9" opacity="${op}"/></g>`
+        );
+      } else {
+        const r = (2.4 + rng() * 1.2).toFixed(1);
+        const op = (0.68 + rng() * 0.26).toFixed(2);
+        const dur = (5.6 + rng() * 2.4).toFixed(2);
+        const delay = (-rng() * 7).toFixed(2);
+        nearF.push(
+          isStatic
+            ? `<circle cx="${fx.toFixed(1)}" cy="${fy0.toFixed(1)}" r="${r}" fill="#ffffff" opacity="${op}"/>`
+            : `<g class="flake-near" style="animation-duration:${dur}s;animation-delay:${delay}s"><circle cx="${fx.toFixed(1)}" cy="0" r="${r}" fill="#ffffff" opacity="${op}"/></g>`
+        );
+      }
+    }
+
+    // 9. 宽版 4 分区精准对齐底栏胶囊（无 emoji 错位、无字体压缩变形）
+    let footerSvg = '';
+    if (state.showFooter) {
+      const repoTxt = truncateUnits(state.title || 'repo-tree', 18.5);
+      const starNumTxt = fmtComma(state.stars);
+      const commitTxt = `${fmtComma(state.commits)} commits`;
+      const topL = langs.slice(0, 3);
+
+      // 分区宽度：pill x=24..776 (752px)，三条分隔线位于 x=212, 432, 654
+      // Zone 1 (仓库名): x=40..204 (start)
+      const zone1Svg =
+        `<circle cx="48" cy="555" r="3.5" fill="none" stroke="#38bdf8" stroke-width="1.35"/>` +
+        `<circle cx="48" cy="555" r="1.2" fill="#38bdf8"/>` +
+        `<text x="58" y="559" text-anchor="start" font-size="12" font-weight="700" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" class="footer-repo">${escXml(repoTxt)}</text>`;
+
+      // Zone 2 (Stars & Commits): x=212..432, center=322（动态对称居中）
+      const starW = 14 + starNumTxt.length * 6.8;
+      const commitW = 18 + commitTxt.length * 6.8;
+      const z2Gap = 18;
+      const z2Start = Math.round(322 - (starW + z2Gap + commitW) * 0.5);
+      const starIconX = z2Start + 5;
+      const commitIconX = z2Start + starW + z2Gap + 7;
+      const zone2Svg =
+        `<g transform="translate(${starIconX},554.6)">` +
+        `<polygon points="0,-5.4 1.5,-1.8 5.4,-1.6 2.4,0.9 3.3,4.8 0,2.7 -3.3,4.8 -2.4,0.9 -5.4,-1.6 -1.5,-1.8" fill="#f5c142"/>` +
+        `</g>` +
+        `<text x="${(z2Start + 14).toFixed(1)}" y="559" text-anchor="start" font-size="11.4" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#f5c142">${escXml(starNumTxt)}</text>` +
+        `<g transform="translate(${commitIconX},555)">` +
+        `<line x1="-6.5" y1="0" x2="6.5" y2="0" class="footer-icon-stroke" stroke-width="1.3" stroke-linecap="round"/>` +
+        `<circle cx="0" cy="0" r="2.7" class="footer-commit-dot" stroke-width="1.3"/>` +
+        `</g>` +
+        `<text x="${(commitIconX + 11).toFixed(1)}" y="559" text-anchor="start" font-size="11.4" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" class="footer-text">${escXml(commitTxt)}</text>`;
+
+      // Zone 3 (Top 3 语言占比): x=432..654, center=543（根据语言数量动态对称排布）
+      const langItems = topL.map(l => {
+        const label = `${l.short} ${Math.round(l.pct)}%`;
+        return { color: l.color, label, w: 10 + label.length * 6.5 };
+      });
+      const lGap = langItems.length >= 3 ? 12 : 18;
+      const lTotalW = langItems.reduce((sum, it) => sum + it.w, 0) + Math.max(0, langItems.length - 1) * lGap;
+      let lx = 543 - lTotalW * 0.5;
+      const zone3Svg = langItems.map(it => {
+        const cx = (lx + 3.2).toFixed(1);
+        const tx = (lx + 10).toFixed(1);
+        lx += it.w + lGap;
+        return (
+          `<circle cx="${cx}" cy="555" r="3.2" fill="${it.color}"/>` +
+          `<text x="${tx}" y="559" text-anchor="start" font-size="11" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" class="footer-text">${escXml(it.label)}</text>`
+        );
+      }).join('');
+
+      // Zone 4 (TODO / FIXME 徽章): x=654..776, center=715
+      let zone4Svg = '';
+      if (state.todo === 0 && state.fixme === 0) {
+        const cleanW = 14 + 5 * 6.6;
+        const cs = 715 - cleanW * 0.5;
+        zone4Svg =
+          `<path d="M ${(cs + 1).toFixed(1)} 555 L ${(cs + 4.5).toFixed(1)} 558.5 L ${(cs + 10.5).toFixed(1)} 551.5" fill="none" stroke="#34d399" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>` +
+          `<text x="${(cs + 14.5).toFixed(1)}" y="559" text-anchor="start" font-size="11.2" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#34d399">Clean</text>`;
+      } else {
+        const tStr = String(state.todo);
+        const fStr = String(state.fixme);
+        const tW = 11 + tStr.length * 6.6;
+        const fW = 11 + fStr.length * 6.6;
+        const z4Gap = 16;
+        const z4Start = 715 - (tW + z4Gap + fW) * 0.5;
+        const tx0 = z4Start + 4;
+        const fx0 = z4Start + tW + z4Gap + 4;
+        zone4Svg =
+          `<polygon points="${tx0.toFixed(1)},550.6 ${(tx0 + 4).toFixed(1)},555 ${tx0.toFixed(1)},559.4 ${(tx0 - 4).toFixed(1)},555" fill="#f59e0b"/>` +
+          `<text x="${(tx0 + 7.5).toFixed(1)}" y="559" text-anchor="start" font-size="11.2" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#fbbf24">${escXml(tStr)}</text>` +
+          `<circle cx="${fx0.toFixed(1)}" cy="555" r="3.4" fill="#ef4444"/>` +
+          `<text x="${(fx0 + 7.5).toFixed(1)}" y="559" text-anchor="start" font-size="11.2" font-weight="600" font-family="ui-monospace,SFMono-Regular,Menlo,monospace" fill="#f87171">${escXml(fStr)}</text>`;
+      }
+
+      footerSvg =
+        `<g>` +
+        `<rect x="24" y="539" width="752" height="32" rx="16" class="footer-pill" stroke-width="1"/>` +
+        `<line x1="40" y1="540" x2="760" y2="540" class="footer-bevel" stroke-width="0.9"/>` +
+        `<line x1="212" y1="547" x2="212" y2="563" class="footer-div" stroke-width="1"/>` +
+        `<line x1="432" y1="547" x2="432" y2="563" class="footer-div" stroke-width="1"/>` +
+        `<line x1="654" y1="547" x2="654" y2="563" class="footer-div" stroke-width="1"/>` +
+        zone1Svg + zone2Svg + zone3Svg + zone4Svg +
+        `</g>`;
+    }
+
+    const waveDur = (2.9 / Math.max(0.4, state.waveSpeed)).toFixed(2);
+    const sleighSvg = effectiveFlightMode === 'hidden' ? '' : buildSleighSvg(rng, effectiveFlightMode);
+    const penguinPack = buildPenguinsSvg(isStatic);
+
+    const darkCss = `
+      .card-bg { fill: url(#bgDark); stroke: rgba(148,163,184,0.22); }
+      .moon-disc { fill: #fef9c3; }
+      .moon-halo { fill: url(#moonHaloDark); }
+      .sky-star { opacity: 0.9; }
+      .drift-back { fill: #b8cde0; opacity: 0.88; }
+      .snow-hill-front { fill: url(#snowHillDark); }
+      .trunk-shadow { fill: #334155; opacity: 0.24; }
+      .trunk-snow { fill: #f1f7ff; opacity: 0.94; }
+      .ice-sheet { fill: url(#iceSheetDark); }
+      .ice-sheen { fill: url(#iceSheenDark); }
+      .ice-shore-shadow { stroke: #3a6890; opacity: 0.24; }
+      .ice-lip { stroke: #f8fbff; opacity: 0.88; }
+      .snow-trim { fill: #f1f7ff; stroke: #cbd5e1; stroke-width: 0.45; }
+      .fp-groove { stroke: #f0f8ff; opacity: 0.48; stroke-linecap: round; }
+      .fp-rim { stroke: #4d7ba3; fill: none; opacity: 0.30; stroke-linecap: round; }
+      .fp-snow-collar { fill: #f1f8ff; }
+      .callout-bg { fill: rgba(15,23,42,0.78); stroke: rgba(245,193,66,0.58); }
+      .callout-text { fill: #fde68a; }
+      .footer-pill { fill: rgba(8,16,30,0.72); stroke: rgba(255,255,255,0.18); }
+      .footer-bevel { stroke: rgba(255,255,255,0.18); }
+      .footer-div { stroke: rgba(226,232,240,0.18); }
+      .footer-icon-stroke { stroke: #cbd5e1; }
+      .footer-commit-dot { fill: #0f172a; stroke: #cbd5e1; }
+      .footer-repo { fill: #f8fafc; }
+      .footer-text { fill: #dce6f2; }
+    `;
+    const lightCss = `
+      .card-bg { fill: url(#bgLight); stroke: rgba(100,116,139,0.28); }
+      .moon-disc { fill: #ffffff; opacity: 0.95; }
+      .moon-halo { fill: url(#moonHaloLight); }
+      .sky-star { opacity: 0.45; }
+      .drift-back { fill: #d7e5f3; }
+      .snow-hill-front { fill: url(#snowHillLight); }
+      .trunk-shadow { fill: #64748b; opacity: 0.22; }
+      .trunk-snow { fill: #ffffff; opacity: 0.98; }
+      .ice-sheet { fill: url(#iceSheetLight); }
+      .ice-sheen { fill: url(#iceSheenLight); }
+      .ice-shore-shadow { stroke: #6a94b8; opacity: 0.22; }
+      .ice-lip { stroke: #ffffff; opacity: 0.96; }
+      .snow-trim { fill: #ffffff; stroke: #94a3b8; stroke-width: 0.45; }
+      .fp-groove { stroke: #ffffff; opacity: 0.66; stroke-linecap: round; }
+      .fp-rim { stroke: #628cb3; fill: none; opacity: 0.28; stroke-linecap: round; }
+      .fp-snow-collar { fill: #ffffff; }
+      .callout-bg { fill: rgba(255,255,255,0.88); stroke: rgba(217,119,6,0.55); }
+      .callout-text { fill: #b45309; }
+      .footer-pill { fill: rgba(255,255,255,0.84); stroke: rgba(15,23,42,0.14); }
+      .footer-bevel { stroke: rgba(255,255,255,0.85); }
+      .footer-div { stroke: rgba(15,23,42,0.14); }
+      .footer-icon-stroke { stroke: #475569; }
+      .footer-commit-dot { fill: #ffffff; stroke: #475569; }
+      .footer-repo { fill: #0f172a; }
+      .footer-text { fill: #334155; }
+    `;
+    const themeCss = state.theme === 'light'
+      ? lightCss
+      : state.theme === 'auto'
+        ? `${darkCss}\n@media (prefers-color-scheme: light) { ${lightCss} }`
+        : darkCss;
+
+    const animCss = isStatic ? '' : `
+      @keyframes twinkle { 0%,100% { opacity: 0.28; } 50% { opacity: 0.98; } }
+      @keyframes garland-wave { 0%,100% { opacity: 0.48; } 50% { opacity: 1; } }
+      @keyframes fixme-pulse { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+      @keyframes callout-float { 0%,100% { transform: translate(420px,114px); } 50% { transform: translate(420px,110px); } }
+      @keyframes star-pulse { 0%,100% { opacity: 0.86; } 50% { opacity: 1; } }
+      @keyframes fall-far { 0% { transform: translate(0px,-16px); } 100% { transform: translate(${Math.round(windDx * 0.55)}px,538px); } }
+      @keyframes fall-mid { 0% { transform: translate(0px,-22px); } 100% { transform: translate(${Math.round(windDx * 0.8)}px,538px); } }
+      @keyframes fall-near { 0% { transform: translate(0px,-28px); } 100% { transform: translate(${windDx}px,538px); } }
+      @keyframes sleigh-cruise {
+        0% { transform: translate(-340px,82px) scale(0.82); }
+        50% { transform: translate(230px,62px) scale(0.86); }
+        100% { transform: translate(840px,78px) scale(0.82); }
+      }
+      @keyframes sleigh-bob { 0%,100% { transform: translateY(0px) rotate(-1.1deg); } 50% { transform: translateY(-5px) rotate(1.2deg); } }
+      @keyframes deer-gallop-f { 0%,100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
+      @keyframes deer-gallop-b { 0%,100% { transform: rotate(14deg); } 50% { transform: rotate(-16deg); } }
+      @keyframes rudolph-pulse { 0%,100% { opacity: 0.28; } 50% { opacity: 0.72; } }
+      .twinkle { animation: twinkle 3.8s ease-in-out infinite; }
+      .garland-bulb { animation: garland-wave ${waveDur}s ease-in-out infinite; }
+      .fixme-beacon { animation: fixme-pulse 0.9s ease-in-out infinite; }
+      .star-callout { animation: callout-float 3.2s ease-in-out infinite; }
+      .star-top { animation: star-pulse 2.8s ease-in-out infinite; }
+      .sleigh-cruise { animation: sleigh-cruise 18s linear infinite; }
+      .sleigh-bob { transform-origin: 120px 10px; animation: sleigh-bob 3.2s ease-in-out infinite; }
+      .deer-leg-front { transform-origin: 12px 7px; animation: deer-gallop-f 0.65s ease-in-out infinite; }
+      .deer-leg-back { transform-origin: -6px 7px; animation: deer-gallop-b 0.65s ease-in-out infinite; }
+      .rudolph-glow { animation: rudolph-pulse 1.4s ease-in-out infinite; }
+      .flake-far { animation: fall-far 13s linear infinite; }
+      .flake-mid { animation: fall-mid 9s linear infinite; }
+      .flake-near { animation: fall-near 6.6s linear infinite; }
+      @media (prefers-reduced-motion: reduce) {
+        .twinkle,.garland-bulb,.fixme-beacon,.star-callout,.star-top,.sleigh-cruise,.sleigh-bob,.deer-leg-front,.deer-leg-back,.rudolph-glow,.flake-far,.flake-mid,.flake-near,.pg-slide-a,.pg-slide-b,.pg-slide-wing,.pg-slide-feet,.pg-slide-spray,.pg-ice-groove { animation: none !important; }
+      }
+    ` + penguinPack.css;
+
+    const safeTitle = escXml(state.title || 'repo-tree');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 580" width="800" height="580" role="img" aria-label="${safeTitle} repo-tree">
+  <defs>
+    <linearGradient id="bgDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#070e1c"/><stop offset="65%" stop-color="#0c172a"/><stop offset="100%" stop-color="#13223b"/></linearGradient>
+    <linearGradient id="bgLight" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eaf1fa"/><stop offset="100%" stop-color="#d8e5f5"/></linearGradient>
+    <linearGradient id="pineGrad0" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2e9764"/><stop offset="35%" stop-color="#1e7a50"/><stop offset="75%" stop-color="#125438"/><stop offset="100%" stop-color="#07271c"/></linearGradient>
+    <linearGradient id="pineGrad1" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#268758"/><stop offset="40%" stop-color="#196b45"/><stop offset="80%" stop-color="#0f472f"/><stop offset="100%" stop-color="#062017"/></linearGradient>
+    <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#382012"/><stop offset="42%" stop-color="#5b3922"/><stop offset="100%" stop-color="#382012"/></linearGradient>
+    <linearGradient id="starGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff6c4"/><stop offset="52%" stop-color="#f5c142"/><stop offset="100%" stop-color="#c4820c"/></linearGradient>
+    <linearGradient id="sleighBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#dc2626"/><stop offset="100%" stop-color="#7f1d1d"/></linearGradient>
+    <linearGradient id="trailGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#fde68a" stop-opacity="0"/><stop offset="100%" stop-color="#fef08a" stop-opacity="0.7"/></linearGradient>
+    <linearGradient id="trailIce" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#e0f2fe" stop-opacity="0"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.55"/></linearGradient>
+    <radialGradient id="moonHaloDark" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fef9c3" stop-opacity="0.38"/><stop offset="100%" stop-color="#fef9c3" stop-opacity="0"/></radialGradient>
+    <radialGradient id="moonHaloLight" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.72"/><stop offset="100%" stop-color="#dbeafe" stop-opacity="0"/></radialGradient>
+    <radialGradient id="starHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#fde047" stop-opacity="0.52"/><stop offset="100%" stop-color="#fde047" stop-opacity="0"/></radialGradient>
+    <linearGradient id="snowHillDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#eef5fd"/><stop offset="100%" stop-color="#d2e3f4"/></linearGradient>
+    <linearGradient id="snowHillLight" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="100%" stop-color="#eaf3fc"/></linearGradient>
+    <linearGradient id="iceSheetDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#96bedb"/><stop offset="32%" stop-color="#c3def2"/><stop offset="100%" stop-color="#a2c7e4"/></linearGradient>
+    <linearGradient id="iceSheetLight" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c2ddf2"/><stop offset="36%" stop-color="#e3f1fc"/><stop offset="100%" stop-color="#cbe2f4"/></linearGradient>
+    <linearGradient id="iceSheenDark" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.02"/><stop offset="50%" stop-color="#f0f9ff" stop-opacity="0.14"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.02"/></linearGradient>
+    <linearGradient id="iceSheenLight" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.05"/><stop offset="50%" stop-color="#ffffff" stop-opacity="0.28"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.05"/></linearGradient>
+    <linearGradient id="penguinReflectGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1e293b" stop-opacity="0.48"/><stop offset="100%" stop-color="#64748b" stop-opacity="0"/></linearGradient>
+    <linearGradient id="empBackGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2c445f"/><stop offset="32%" stop-color="#172436"/><stop offset="78%" stop-color="#0d1522"/><stop offset="100%" stop-color="#070c14"/></linearGradient>
+    <linearGradient id="empBellyGrad" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0%" stop-color="#fef3c7"/><stop offset="18%" stop-color="#f8fafc"/><stop offset="72%" stop-color="#e2ecf7"/><stop offset="100%" stop-color="#9fb8d4"/></linearGradient>
+    <linearGradient id="empEarPatch" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f59e0b"/><stop offset="52%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#fef9c3" stop-opacity="0.2"/></linearGradient>
+    <linearGradient id="empFlipperGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#355170"/><stop offset="48%" stop-color="#172538"/><stop offset="100%" stop-color="#0b111c"/></linearGradient>
+    <radialGradient id="pgContactGrad" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#1e293b" stop-opacity="0.38"/><stop offset="68%" stop-color="#334155" stop-opacity="0.14"/><stop offset="100%" stop-color="#334155" stop-opacity="0"/></radialGradient>
+    <radialGradient id="pgSnowPuff" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff" stop-opacity="0.94"/><stop offset="100%" stop-color="#dbeafe" stop-opacity="0"/></radialGradient>
+    <clipPath id="cardClip"><rect width="800" height="580" rx="20"/></clipPath>
+    <style>${themeCss}\n${animCss}</style>
+  </defs>
+  <g clip-path="url(#cardClip)">
+    <rect x="0.75" y="0.75" width="798.5" height="578.5" rx="19.5" class="card-bg" stroke-width="1.5"/>
+    <g>${skyStars.join('')}</g>
+    <g><circle cx="668" cy="96" r="88" class="moon-halo"/><circle cx="668" cy="96" r="38" class="moon-disc"/></g>
+    ${sleighSvg}
+    <!-- 上层雪丘（承载圣诞树、煤块与树下礼盒，与下方冰面彻底分隔） -->
+    <path d="M 0 490 Q 200 470 400 478 Q 600 470 800 490 L 800 512 L 0 512 Z" class="drift-back"/>
+    <path d="M 0 498 Q 190 482 400 484 Q 610 482 800 498 L 800 512 L 0 512 Z" class="snow-hill-front"/>
+    <!-- 下方铺满全宽（x=0..800）的简洁冰面，专供滑行企鹅 -->
+    <path d="M 0 506 Q 200 503 400 505 Q 600 503 800 506 L 800 580 L 0 580 Z" class="ice-sheet"/>
+    <path d="M 0 506 Q 200 503 400 505 Q 600 503 800 506 L 800 580 L 0 580 Z" class="ice-sheen"/>
+    <path d="M 0 507.2 Q 200 504.2 400 506.2 Q 600 504.2 800 507.2" fill="none" stroke-width="2.6" class="ice-shore-shadow"/>
+    <path d="M 0 506 Q 200 503 400 505 Q 600 503 800 506" fill="none" stroke-width="1.3" class="ice-lip"/>
+    <!-- 树根接触阴影与雪堆（稳坐上方雪丘） -->
+    <ellipse cx="400" cy="490.5" rx="34" ry="4.6" class="trunk-shadow"/>
+    <path d="M 388 464 L 412 464 L 416 490 L 384 490 Z" fill="url(#trunkGrad)"/>
+    <ellipse cx="400" cy="490" rx="25" ry="3.6" class="trunk-snow"/>
+    <g>${aoSvgs.join('')}</g>
+    <g>${tierSvgs.join('')}</g>
+    <g>${ridgeSvgs.join('')}</g>
+    <g>${snowTrimSvgs.join('')}</g>
+    <g>${garlandWires.join('')}</g>
+    <g>${garlandBulbs.join('')}</g>
+    <g>${ornaments.join('')}</g>
+    <g>${todoSvgs.join('')}</g>
+    <g>${fixmeSvgs.join('')}</g>
+    <g class="star-top" transform="translate(400,${STAR_CY})">
+      <circle r="24" fill="url(#starHalo)"/>
+      <polygon points="${starPts.join(' ')}" fill="url(#starGold)" stroke="#b45309" stroke-width="0.9" stroke-linejoin="round"/>
+      <circle r="2.2" fill="#fffbeb" opacity="0.9"/>
+    </g>
+    ${starCalloutSvg}
+    <g>${groundGifts.join('')}</g>
+    <g>${coalSvgs.join('')}</g>
+    <g>${penguinPack.iceTracksSvg}</g>
+    <g>${penguinPack.penguinsSvg}</g>
+    <g pointer-events="none">${farF.join('')}${midF.join('')}${nearF.join('')}</g>
+    ${footerSvg}
+  </g>
+</svg>`;
+
+    return { svg, skyStarCount: skyStars.length, flakeCount, tierCount, ornamentCount };
+  }
+
+  function buildAscii(meta) {
+    const rows = meta.tierCount + 3;
+    const width = rows * 2 + 11;
+    const lines = [];
+    if (state.flightMode !== 'hidden') {
+      const deer = ' >O'.repeat(Math.max(1, Math.min(3, state.reindeerCount)));
+      lines.push(`    ~~~ [gifts] (Santa)===${deer}*       (O)`);
+    }
+    const padStar = ' '.repeat(Math.floor(width / 2));
+    lines.push(padStar + '★' + (state.showStarCallout ? `  (${state.starCalloutText})` : ''));
+    for (let r = 1; r <= rows; r++) {
+      const n = r * 2 - 1;
+      let inner = '';
+      for (let k = 0; k < n; k++) {
+        if (k % 5 === 2 && state.garlandStyle !== 'off') inner += '•';
+        else if (k % 7 === 3 && state.todo > 0) inner += '◆';
+        else if (k % 9 === 4 && state.fixme > 0) inner += '!';
+        else inner += '^';
+      }
+      lines.push(' '.repeat(Math.max(0, Math.floor((width - n) / 2))) + inner);
+    }
+    lines.push(' '.repeat(Math.floor(width / 2) - 1) + '|||');
+    if (state.showPenguins) {
+      lines.push('~'.repeat(Math.max(2, Math.floor(width / 2) - 12)) + ' ===_(o>   ~~~   ===_(o> ' + '~'.repeat(Math.max(2, Math.floor(width / 2) - 12)));
+    }
+    lines.push('─'.repeat(width));
+    lines.push(`${state.title} · ★ ${fmtComma(state.stars)} · ${fmtComma(state.commits)} commits · sky ${meta.skyStarCount} · snow ${meta.flakeCount}`);
+    return lines.join('\n');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+  }
+
+  function renderAll() {
+    const meta = generateSvg(false);
+    document.getElementById('svgMount').innerHTML = meta.svg;
+    document.getElementById('sourceMount').textContent = meta.svg;
+    document.getElementById('asciiMount').textContent = buildAscii(meta);
+
+    const lo = Math.min(state.minSkyStars, state.maxSkyStars);
+    const hi = Math.max(state.minSkyStars, state.maxSkyStars);
+    document.getElementById('valFiles').textContent = fmtComma(state.files);
+    document.getElementById('valStars').textContent = fmtComma(state.stars);
+    document.getElementById('valCommits').textContent = fmtComma(state.commits);
+    document.getElementById('valTodo').textContent = state.todo;
+    document.getElementById('valFixme').textContent = state.fixme;
+    document.getElementById('valMinSky').textContent = state.minSkyStars;
+    document.getElementById('valMaxSky').textContent = state.maxSkyStars;
+    document.getElementById('valBranchSnow').textContent = `${state.branchSnow}%`;
+    document.getElementById('valWind').textContent = Number(state.wind).toFixed(2);
+    document.getElementById('valWaveSpd').textContent = `${state.waveSpeed.toFixed(1)}x`;
+    document.getElementById('valDeer').textContent = `${state.reindeerCount} 只`;
+    document.getElementById('valFlightSpd').textContent = `${state.flightSpeed.toFixed(1)}x`;
+    document.getElementById('valAnimalSpd').textContent = `${state.animalSpeed.toFixed(1)}x`;
+    document.getElementById('skyReadout').textContent = `当前星空：${meta.skyStarCount} 颗（范围 ${lo}–${hi}，按 Star 数映射）`;
+    document.getElementById('snowReadout').textContent = state.snowMode === 'auto'
+      ? `当前飘雪：${meta.flakeCount} 片（由 Commits 驱动）`
+      : `当前飘雪：${meta.flakeCount} 片（手动覆盖模式）`;
+
+    document.getElementById('mSky').textContent = `${meta.skyStarCount} 颗`;
+    document.getElementById('mSkySub').textContent = `夹逼 ${lo}–${hi}`;
+    document.getElementById('mSnow').textContent = `${meta.flakeCount} 片`;
+    document.getElementById('mSnowSub').textContent = state.snowMode === 'auto' ? `由 ${fmtComma(state.commits)} commits 驱动` : '已启用手动覆盖';
+    document.getElementById('mTiers').textContent = `${meta.tierCount} 层`;
+    document.getElementById('mTiersSub').textContent = `${fmtComma(state.files)} 个源码文件`;
+    document.getElementById('mOrns').textContent = `${meta.ornamentCount} 颗`;
+    document.getElementById('mOrnsSub').textContent = '严格内嵌于松枝';
+  }
+
+  function renderPresets() {
+    document.getElementById('presetBar').innerHTML = PRESETS.map(p =>
+      `<button type="button" data-preset="${p.id}" class="${p.id === state.presetId ? 'active' : ''}">${escXml(p.label)}</button>`
+    ).join('');
+  }
+
+  function renderTopDirsEditor() {
+    document.getElementById('topDirsList').innerHTML = state.topDirs.map((d, i) =>
+      `<div class="td-row" data-idx="${i}">` +
+      `<input type="text" maxlength="16" value="${escXml(d.name)}" data-field="name" />` +
+      `<input type="number" min="1" max="9999" value="${d.files}" data-field="files" />` +
+      `<select data-field="lang">${LANG_DEFS.map(l => `<option value="${l.key}" ${l.key === d.lang ? 'selected' : ''}>${l.key}</option>`).join('')}</select>` +
+      `<button type="button" class="td-del" data-del="${i}" title="移除">×</button>` +
+      `</div>`
+    ).join('');
+  }
+
+  function syncInputs() {
+    document.getElementById('inpTitle').value = state.title;
+    document.getElementById('rngFiles').value = Math.min(4500, state.files);
+    document.getElementById('rngStars').value = Math.min(20000, state.stars);
+    document.getElementById('rngCommits').value = commitsToSlider(state.commits);
+    document.getElementById('rngTodo').value = Math.min(60, state.todo);
+    document.getElementById('rngFixme').value = Math.min(40, state.fixme);
+    document.getElementById('rngBranchSnow').value = state.branchSnow;
+    document.getElementById('rngWind').value = state.wind;
+    document.getElementById('inpStarText').value = state.starCalloutText;
+    document.querySelectorAll('#snowModeGrid [data-snow]').forEach(b => b.classList.toggle('active', b.dataset.snow === state.snowMode));
+    document.querySelectorAll('#garlandStyle button').forEach(b => b.classList.toggle('active', b.dataset.val === state.garlandStyle));
+    document.querySelectorAll('#segFlight button').forEach(b => b.classList.toggle('active', b.dataset.val === state.flightMode));
+    document.querySelectorAll('#segTheme button').forEach(b => b.classList.toggle('active', b.dataset.val === state.theme));
+    renderPresets();
+    renderTopDirsEditor();
+  }
+
+  function applyPreset(id) {
+    const p = PRESETS.find(x => x.id === id);
+    if (!p) return;
+    state.presetId = p.id;
+    state.title = p.title;
+    state.files = p.files;
+    state.commits = p.commits;
+    state.stars = p.stars;
+    state.todo = p.todo;
+    state.fixme = p.fixme;
+    state.branchSnow = p.branchSnow;
+    state.langs = Object.assign({}, p.langs);
+    state.topDirs = p.topDirs.map(d => Object.assign({}, d));
+    state.snowMode = 'auto';
+    syncInputs();
+    renderAll();
+  }
+
+  async function scanLocalDirectory(fileList) {
+    const files = Array.from(fileList || []);
+    const status = document.getElementById('scanStatus');
+    if (!files.length) return;
+    status.textContent = `正在离线扫描 ${files.length} 个条目…`;
+    const ignoreDirs = new Set(['.git','node_modules','vendor','dist','build','target','.venv','__pycache__','.idea','.vscode','.next','coverage']);
+    const binExts = new Set(['png','jpg','jpeg','gif','svg','webp','ico','wasm','zip','tar','gz','pdf','exe','dll','so','dylib','ttf','woff','woff2','mp4','mp3']);
+    const langCounts = {};
+    const dirCounts = {};
+    let validFiles = 0, todo = 0, fixme = 0;
+    const rootName = (files[0].webkitRelativePath || '').split('/')[0] || 'local-repo';
+
+    for (const f of files) {
+      const rel = f.webkitRelativePath || f.name;
+      const parts = rel.split('/');
+      if (parts.some(p => ignoreDirs.has(p))) continue;
+      const base = parts[parts.length - 1];
+      if (base.endsWith('.lock') || base === 'package-lock.json') continue;
+      const ext = base.includes('.') ? base.split('.').pop().toLowerCase() : '';
+      if (binExts.has(ext)) continue;
+
+      validFiles++;
+      const top = parts.length > 2 ? parts[1] : '(root)';
+      dirCounts[top] = (dirCounts[top] || 0) + 1;
+
+      const def = LANG_DEFS.find(d => d.exts.includes(ext));
+      const langKey = def ? def.key : 'YAML';
+      langCounts[langKey] = (langCounts[langKey] || 0) + 1;
+
+      if (f.size <= 512 * 1024) {
+        try {
+          const head = new Uint8Array(await f.slice(0, 512).arrayBuffer());
+          if (head.includes(0)) continue;
+          const txt = await f.text();
+          const tMatches = txt.match(/\bTODO\b/gi);
+          const fMatches = txt.match(/\b(FIXME|HACK|XXX)\b/gi);
+          if (tMatches) todo += tMatches.length;
+          if (fMatches) fixme += fMatches.length;
+        } catch (_) {}
+      }
+    }
+
+    state.presetId = 'custom';
+    state.title = rootName;
+    state.files = Math.max(4, validFiles);
+    state.todo = Math.min(60, todo);
+    state.fixme = Math.min(40, fixme);
+    if (Object.keys(langCounts).length) state.langs = langCounts;
+    const norm = getNormalizedLangs();
+    const sortedDirs = Object.entries(dirCounts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    state.topDirs = sortedDirs.length
+      ? sortedDirs.map(([name, cnt], idx) => ({ name, files: cnt, lang: norm[idx % norm.length].key }))
+      : [{ name: 'src', files: Math.max(1, validFiles), lang: norm[0].key }];
+    status.textContent = `已完成：${validFiles} 个文件 · TODO ${todo} · FIXME ${fixme}`;
+    syncInputs();
+    renderAll();
+    showToast(`离线扫描完成：${rootName}`);
+  }
+
+  function exportSvg() {
+    const svg = generateSvg(false).svg;
+    const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${(state.title || 'repo-tree').replace(/[^a-zA-Z0-9_-]+/g, '-')}.svg`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('已下载纯净动态 SVG');
+  }
+
+  function copySvg() {
+    const svg = generateSvg(false).svg;
+    const ta = document.createElement('textarea');
+    ta.value = svg;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('SVG 源码已复制到剪贴板');
+    } catch (_) {
+      showToast('复制失败，请在 SVG 源码页手动复制');
+    }
+    document.body.removeChild(ta);
+  }
+
+  function exportPng() {
+    const heroSvg = generateSvg(true).svg;
+    const blob = new Blob([heroSvg], { type: 'image/svg+xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 1600;
+      c.height = 1160;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, 1600, 1160);
+      URL.revokeObjectURL(url);
+      c.toBlob(pBlob => {
+        if (!pBlob) return showToast('PNG 转换失败');
+        const pUrl = URL.createObjectURL(pBlob);
+        const a = document.createElement('a');
+        a.href = pUrl;
+        a.download = `${(state.title || 'repo-tree').replace(/[^a-zA-Z0-9_-]+/g, '-')}-2x.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(pUrl);
+        showToast('已导出 2× 高清 PNG (1600×1160)');
+      }, 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); showToast('PNG 导出失败，请先下载 SVG'); };
+    img.src = url;
+  }
+
+  function bindEvents() {
+    document.getElementById('presetBar').addEventListener('click', e => {
+      const b = e.target.closest('[data-preset]');
+      if (b) applyPreset(b.dataset.preset);
+    });
+    document.getElementById('btnCopySvg').addEventListener('click', copySvg);
+    document.getElementById('btnExportSvg').addEventListener('click', exportSvg);
+    document.getElementById('btnExportPng').addEventListener('click', exportPng);
+    document.getElementById('dirInput').addEventListener('change', e => scanLocalDirectory(e.target.files));
+
+    // 核心数据
+    document.getElementById('inpTitle').addEventListener('input', e => { state.title = e.target.value; renderAll(); });
+    document.getElementById('rngFiles').addEventListener('input', e => { state.files = Number(e.target.value); renderAll(); });
+    document.getElementById('rngStars').addEventListener('input', e => { state.stars = Number(e.target.value); renderAll(); });
+    document.getElementById('rngCommits').addEventListener('input', e => { state.commits = sliderToCommits(e.target.value); renderAll(); });
+    document.getElementById('rngTodo').addEventListener('input', e => { state.todo = Number(e.target.value); renderAll(); });
+    document.getElementById('rngFixme').addEventListener('input', e => { state.fixme = Number(e.target.value); renderAll(); });
+    document.getElementById('chkFooter').addEventListener('change', e => { state.showFooter = e.target.checked; renderAll(); });
+
+    // 星空与求 Star
+    document.getElementById('rngMinSky').addEventListener('input', e => { state.minSkyStars = Number(e.target.value); renderAll(); });
+    document.getElementById('rngMaxSky').addEventListener('input', e => { state.maxSkyStars = Number(e.target.value); renderAll(); });
+    document.getElementById('chkStarCallout').addEventListener('change', e => { state.showStarCallout = e.target.checked; renderAll(); });
+    document.getElementById('inpStarText').addEventListener('input', e => {
+      state.starCalloutText = e.target.value;
+      document.querySelectorAll('#starChips button').forEach(x => x.classList.toggle('active', x.dataset.text === e.target.value));
+      renderAll();
+    });
+    document.getElementById('starChips').addEventListener('click', e => {
+      const b = e.target.closest('[data-text]');
+      if (!b) return;
+      state.starCalloutText = b.dataset.text;
+      document.getElementById('inpStarText').value = b.dataset.text;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      renderAll();
+    });
+
+    // 飘雪与树梢积雪
+    document.getElementById('snowModeGrid').addEventListener('click', e => {
+      const b = e.target.closest('[data-snow]');
+      if (!b) return;
+      state.snowMode = b.dataset.snow;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      renderAll();
+    });
+    document.getElementById('rngBranchSnow').addEventListener('input', e => { state.branchSnow = Number(e.target.value); renderAll(); });
+    document.getElementById('rngWind').addEventListener('input', e => { state.wind = Number(e.target.value); renderAll(); });
+
+    // 冰面滑行企鹅（固定 2 只）
+    document.getElementById('chkPenguins').addEventListener('change', e => { state.showPenguins = e.target.checked; renderAll(); });
+    document.getElementById('chkFootprints').addEventListener('change', e => { state.showFootprints = e.target.checked; renderAll(); });
+    document.getElementById('selPrintLife').addEventListener('change', e => { state.printLife = e.target.value; renderAll(); });
+    document.getElementById('rngAnimalSpd').addEventListener('input', e => { state.animalSpeed = Number(e.target.value); renderAll(); });
+
+    // 装饰灯带
+    document.getElementById('garlandStyle').addEventListener('click', e => {
+      const b = e.target.closest('[data-val]');
+      if (!b) return;
+      state.garlandStyle = b.dataset.val;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      renderAll();
+    });
+    document.getElementById('rngWaveSpd').addEventListener('input', e => { state.waveSpeed = Number(e.target.value); renderAll(); });
+
+    // 鹿车
+    document.getElementById('segFlight').addEventListener('click', e => {
+      const b = e.target.closest('[data-val]');
+      if (!b) return;
+      state.flightMode = b.dataset.val;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      renderAll();
+    });
+    document.getElementById('rngDeer').addEventListener('input', e => { state.reindeerCount = Number(e.target.value); renderAll(); });
+    document.getElementById('rngFlightSpd').addEventListener('input', e => { state.flightSpeed = Number(e.target.value); renderAll(); });
+    document.getElementById('btnAddDir').addEventListener('click', () => {
+      if (state.topDirs.length >= 5) return showToast('鹿车兜最多装 5 个目录礼盒');
+      const l = LANG_DEFS[state.topDirs.length % LANG_DEFS.length].key;
+      state.topDirs.push({ name: `pkg-${state.topDirs.length + 1}`, files: 16, lang: l });
+      renderTopDirsEditor();
+      renderAll();
+    });
+    document.getElementById('topDirsList').addEventListener('input', e => {
+      const row = e.target.closest('[data-idx]');
+      if (!row) return;
+      const idx = Number(row.dataset.idx);
+      const f = e.target.dataset.field;
+      if (!state.topDirs[idx] || !f) return;
+      state.topDirs[idx][f] = f === 'files' ? Math.max(1, Number(e.target.value || 1)) : e.target.value;
+      renderAll();
+    });
+    document.getElementById('topDirsList').addEventListener('click', e => {
+      const b = e.target.closest('[data-del]');
+      if (!b) return;
+      if (state.topDirs.length <= 1) return showToast('至少保留 1 个目录礼盒');
+      state.topDirs.splice(Number(b.dataset.del), 1);
+      renderTopDirsEditor();
+      renderAll();
+    });
+
+    // 主题、动画、标签页、舞台底色
+    document.getElementById('segTheme').addEventListener('click', e => {
+      const b = e.target.closest('[data-val]');
+      if (!b) return;
+      state.theme = b.dataset.val;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      renderAll();
+    });
+    document.getElementById('chkNoAnim').addEventListener('change', e => { state.noAnim = e.target.checked; renderAll(); });
+
+    document.getElementById('viewTabs').addEventListener('click', e => {
+      const b = e.target.closest('[data-tab]');
+      if (!b) return;
+      state.tab = b.dataset.tab;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      document.getElementById('svgMount').classList.toggle('hidden', state.tab !== 'svg');
+      document.getElementById('sourceMount').classList.toggle('hidden', state.tab !== 'source');
+      document.getElementById('asciiMount').classList.toggle('hidden', state.tab !== 'ascii');
+    });
+
+    document.getElementById('stageBgBar').addEventListener('click', e => {
+      const b = e.target.closest('[data-bg]');
+      if (!b) return;
+      state.stageBg = b.dataset.bg;
+      e.currentTarget.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      const wrap = document.getElementById('canvasWrap');
+      wrap.classList.toggle('light-stage', state.stageBg === 'light');
+      wrap.classList.toggle('checker-stage', state.stageBg === 'checker');
+    });
+  }
+
+  try {
+    syncInputs();
+    bindEvents();
+    renderAll();
+  } catch (err) {
+    console.error('repo-tree init error:', err);
+  }
+})();
+</script>
+</body>
+</html>
